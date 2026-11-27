@@ -24,9 +24,9 @@ from veriphix.blinding import SecretDatas, Secrets
 from veriphix.malicious_noise_model import MaliciousNoiseModel
 from veriphix.measure import DelegateMeasureMethod
 from veriphix.prepare import ClientPrepareMethod as ClientPrepareMethodV2
-from veriphix.protocols import FK12, VerificationProtocol
 from veriphix.protocol import Round
 from veriphix.protocol import VerificationProtocol as VerificationProtocolV2
+from veriphix.protocols import FK12, VerificationProtocol
 from veriphix.strategies import get_graph_clifford_structure
 from veriphix.verifying import ComputationRun, ResultAnalysis, Run, RunResult, TrappifiedSchemeParameters
 
@@ -49,6 +49,7 @@ if TYPE_CHECKING:
     type MeasuredNode = int
     type OutputNode = int
     type Domain = frozenset[MeasuredNode]
+    from veriphix.strategies import Graph, Test
 
 
 @dataclass
@@ -406,25 +407,11 @@ class TestMeasureMethod(BlindMeasureMethod):
 
 
 @dataclass
-class DelegationRounds:
-    n_compute: int
-    n_test: int
-
-
-@dataclass
-class DelegationParameters[Data]:
-    rounds: DelegationRounds
-    strategy: ...  # VerificationStrategy[Data] # or DelegationStrategy?
-
-
-@dataclass
 class Runnable:  # tobe renamed Run
     public: Pattern
     measure_method: MeasureMethod
     prepare_method: PrepareMethod
 
-
-type Test = frozenset[frozenset[int]]
 
 type RunOrTestRun = Runnable | tuple[Runnable, Test]
 
@@ -467,7 +454,7 @@ class ClientV2:
         self,
         clean_pattern: CleanPattern,
         input_state: Sequence[PlanarState],
-        protocol: VerificationProtocolV2[Data],
+        protocol: VerificationProtocolV2[Graph],
         rng: Generator | None = None,
         *,
         stacklevel: int = 1,
@@ -491,7 +478,7 @@ class ClientV2:
                 case Round.Test:
                     test = sampler.sample_test(rng, stacklevel=stacklevel + 1)
                     test_states_mapping = ClientV2.generate_test_states(nodes, test.stabilizer)  # Unblinded states
-                    yield test, self.build_run(clean_pattern, test_states_mapping, None, rng, stacklevel=stacklevel + 1)
+                    yield self.build_run(clean_pattern, test_states_mapping, None, rng, stacklevel=stacklevel + 1), test
                 case _:
                     assert_never(r)
 
