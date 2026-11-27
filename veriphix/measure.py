@@ -6,44 +6,49 @@ from typing import TYPE_CHECKING
 
 from graphix.clifford import Clifford
 from graphix.fundamentals import Sign
-from graphix.measurements import BlochMeasurement, toggle_outcome
+from graphix.measurements import BlochMeasurement, Measurement, toggle_outcome
 from graphix.simulator import MeasureMethod
 from typing_extensions import override
 
 if TYPE_CHECKING:
-    from graphix.command import BaseM
+    from graphix.command import BaseM, Command
     from graphix.measurements import Outcome
-    from verifying.client import PrivateData
 
     from veriphix.blind import Secrets
+    from veriphix.client import Node
 
 
 @dataclass
 class DelegateMeasureMethod(MeasureMethod):
     secrets: Secrets
-    private: PrivateData
+    m_cmd_mapping: dict[Node, Command.M] | None
     results: dict[int, Outcome] = dataclasses.field(default_factory=dict)
 
     @override
     def describe_measurement(self, cmd: BaseM) -> BlochMeasurement:
-        parameters = self.private.measurements[cmd.node]
+        secret_angle = self.secrets.blind_angle(cmd.node)
+        if self.m_cmd_mapping is not None:  # Computation round
+            m_cmd = self.m_cmd_mapping[cmd.node]
 
-        # Extract signals and compute the angle for the computation
-        s_signal = sum(self.results[j] for j in parameters.s_domain) % 2
-        t_signal = sum(self.results[j] for j in parameters.t_domain) % 2
-        measurement = parameters.measurement
-        if s_signal:
-            measurement = measurement.clifford(Clifford.X)
-        if t_signal:
-            measurement = measurement.clifford(Clifford.Z)
+            # Extract signals and compute the angle for the computation
+            s_signal = sum(self.results[j] for j in m_cmd.s_domain) % 2
+            t_signal = sum(self.results[j] for j in m_cmd.t_domain) % 2
+            measurement = m_cmd.measurement
+            if s_signal:
+                measurement = measurement.clifford(Clifford.X)
+            if t_signal:
+                measurement = measurement.clifford(Clifford.Z)
 
-        bloch = measurement.to_bloch()
-        # Compensate the blinding inside the measurement angle: the `a` encryption
-        # flips the angle sign (it commutes the X Pauli through the measurement)
-        # and the `theta` encryption is added back via `blind_angle`.
-        phase = Sign.minus_if(bool(self.secrets.a(cmd.node)))
-        angle = phase * bloch.angle + self.secrets.blind_angle(cmd.node)
-        return BlochMeasurement(angle, bloch.plane)
+            bloch = measurement.to_bloch()
+            # Compensate the blinding inside the measurement angle: the `a` encryption
+            # flips the angle sign (it commutes the X Pauli through the measurement)
+            # and the `theta` encryption is added back via `blind_angle`.
+
+            phase = Sign.minus_if(self.secrets.a(cmd.node))
+            angle = phase * bloch.angle + secret_angle
+            return BlochMeasurement(angle, bloch.plane)
+
+        return Measurement.XY(secret_angle)  # Test round
 
     @override
     def measurement_outcome(self, node: int) -> Outcome:
@@ -55,7 +60,6 @@ class DelegateMeasureMethod(MeasureMethod):
         # decrypts it with `xor r xor a_N` before storing it. `r` is the
         # one-time-pad applied to every node and `a_N` is the X encryption
         # propagated from the neighbours' `a` secrets.
-        flip_value = self.secrets.r(node) ^ self.secrets.a_neigh(node)
-        if flip_value:
+        if self.secrets.decoding_r[node]:
             result = toggle_outcome(result)
         self.results[node] = result

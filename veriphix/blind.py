@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING
 import numpy as np
 from graphix import OpenGraph, angle_to_rad
 from graphix.fundamentals import ANGLE_PI
-from graphix.measurements import outcome
 from graphix.pauli import Pauli
 from graphix.rng import ensure_rng
 from graphix.sim.statevec import Statevector
@@ -14,7 +13,6 @@ from graphix.sim.statevec import Statevector
 if TYPE_CHECKING:
     import numpy.typing as npt
     from graphix.fundamentals import Angle
-    from graphix.measurements import Outcome
     from graphix.opengraph import _AM_co
     from graphix.states import State
     from numpy.random import Generator
@@ -40,35 +38,35 @@ class SecretFlags:
 
 
 class Secrets:
-    _r: dict[Node, Outcome]
-    _a: dict[InputNode, Outcome]
-    _a_neigh: dict[Node, Outcome]
+    _r: dict[Node, bool]
+    _a: dict[InputNode, bool]
+    _a_neigh: dict[Node, bool]
     _theta: dict[MeasuredNode, Angle]
+    decoding_r: dict[Node, bool]
 
     def __init__(
         self, og: OpenGraph[_AM_co], flags: SecretFlags, rng: Generator | None = None, *, stacklevel: int = 1
     ) -> None:
         rng = ensure_rng(rng, stacklevel=stacklevel + 1)
 
-        self._r = {node: outcome(rng.integers(2) == 1) for node in og.graph.nodes} if flags.r else {}
-        self._a = {input_node: outcome(rng.integers(2) == 1) for input_node in og.input_nodes} if flags.a else {}
+        self._r = {node: rng.integers(2) == 1 for node in og.graph.nodes} if flags.r else {}
+        self._a = {input_node: rng.integers(2) == 1 for input_node in og.input_nodes} if flags.a else {}
         self._a_neigh = (
-            {node: outcome(sum([self.a(j) for j in og.neighbors(node)]) % 2 == 1) for node in og.graph.nodes}
-            if flags.a
-            else {}
+            {node: sum([self.a(j) for j in og.neighbors(node)]) % 2 == 1 for node in og.graph.nodes} if flags.a else {}
         )
         self._theta = (
             {measured_node: rng.integers(8) * ANGLE_PI / 4 for measured_node in og.measurements} if flags.theta else {}
         )
+        self.decoding_r = {node: self.r(node) ^ self.a_neigh(node) for node in og.graph.nodes}
 
-    def r(self, node: Node) -> Outcome:
-        return self._r.get(node, 0)
+    def r(self, node: Node) -> bool:
+        return self._r.get(node, False)
 
-    def a(self, node: InputNode) -> Outcome:
-        return self._a.get(node, 0)
+    def a(self, node: InputNode) -> bool:
+        return self._a.get(node, False)
 
-    def a_neigh(self, node: Node) -> Outcome:
-        return self._a_neigh.get(node, 0)
+    def a_neigh(self, node: Node) -> bool:
+        return self._a_neigh.get(node, False)
 
     def blind_angle(self, node: MeasuredNode) -> Angle:
         return self._theta.get(node, 0)

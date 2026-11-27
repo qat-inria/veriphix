@@ -24,7 +24,9 @@ from veriphix.blinding import SecretDatas, Secrets
 from veriphix.malicious_noise_model import MaliciousNoiseModel
 from veriphix.measure import DelegateMeasureMethod
 from veriphix.prepare import ClientPrepareMethod as ClientPrepareMethodV2
-from veriphix.protocols import FK12, Round, VerificationProtocol
+from veriphix.protocols import FK12, VerificationProtocol
+from veriphix.protocol import Round
+from veriphix.protocol import VerificationProtocol as VerificationProtocolV2
 from veriphix.strategies import get_graph_clifford_structure
 from veriphix.verifying import ComputationRun, ResultAnalysis, Run, RunResult, TrappifiedSchemeParameters
 
@@ -435,6 +437,7 @@ class ClientV2:
         self,
         clean_pattern: CleanPattern,
         states_mapping: Mapping[Node, State],
+        m_cmd_mapping: dict[Node, Command.M] | None,
         rng: Generator | None = None,
         *,
         stacklevel: int = 1,
@@ -448,8 +451,8 @@ class ClientV2:
         # I believe that "Blindness.propagate" is currently done by DelegateMeasureMethod.store_measurement_outcome.
         # Eventually, we'll refactor that, so that all the r' keys are precomputed and passed to DelegateMeasureMethod
 
-        # [MUN] Since we pass the "measure_method" to the backend, won't the server have access to the private data then?
-        measure_method = DelegateMeasureMethod(secrets, clean_pattern.private)
+        # if m_cmd_mapping is None, we have a Test round, otherwise it is a computation round
+        measure_method = DelegateMeasureMethod(secrets, m_cmd_mapping)
 
         # states_mapping maps a blinded state to ALL nodes, inputs and ancillas
         preparation_bank = self.blind_states(secrets, states_mapping)
@@ -464,7 +467,7 @@ class ClientV2:
         self,
         clean_pattern: CleanPattern,
         input_state: Sequence[PlanarState],
-        protocol: VerificationProtocol,
+        protocol: VerificationProtocolV2[Data],
         rng: Generator | None = None,
         *,
         stacklevel: int = 1,
@@ -473,26 +476,22 @@ class ClientV2:
 
         computation_states_mapping = ClientV2.generate_computation_states(clean_pattern.public, input_state)
         nodes = clean_pattern.public.nodes()
-
-        # [MUN]
-        # This was in Sami's notes. What is it for??
-        #
-        # test_private_data={
-        # i: (0, [], [])
-        # for i in public.nodes
-        # }
         sampler = protocol.strategy.build_sampler()
 
-        for r in protocol.rounds(
-            rng, stacklevel=stacklevel + 1
-        ):  # shuffle(['c']*protocol.n_comp_rounds + ['t']*protocol.n_test_rounds)
+        for r in protocol.shuffle_rounds(rng, stacklevel=stacklevel + 1):
             match r:
                 case Round.Computation:
-                    yield self.build_run(clean_pattern, computation_states_mapping, rng, stacklevel=stacklevel + 1)
+                    yield self.build_run(
+                        clean_pattern,
+                        computation_states_mapping,
+                        clean_pattern.private.measurements,
+                        rng,
+                        stacklevel=stacklevel + 1,
+                    )
                 case Round.Test:
                     test = sampler.sample_test(rng, stacklevel=stacklevel + 1)
                     test_states_mapping = ClientV2.generate_test_states(nodes, test.stabilizer)  # Unblinded states
-                    yield test, self.build_run(clean_pattern, test_states_mapping, rng, stacklevel=stacklevel + 1)
+                    yield test, self.build_run(clean_pattern, test_states_mapping, None, rng, stacklevel=stacklevel + 1)
                 case _:
                     assert_never(r)
 
