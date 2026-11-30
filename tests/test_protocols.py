@@ -172,13 +172,13 @@ class TestProtocols:
 
 class TestStrategies:
     @pytest.mark.parametrize("strategy_cls", (FK12V2, DummylessV2))
-    def test_enumerated_test_workflow(self, fx_rng: Generator, strategy_cls: type[VerificationStrategy[Graph]]) -> None:
+    def test_enumerated_test_workflow(self, fx_rng: Generator, strategy_cls: type[VerificationStrategy]) -> None:
         nqubits = 3
         depth = 5
         circuit = rand_circuit(nqubits, depth, fx_rng)
         graph: Graph = circuit.transpile().pattern.to_opengraph().graph
 
-        strategy: VerificationStrategy[Graph] = strategy_cls(graph)
+        strategy: VerificationStrategy = strategy_cls(graph)
         sampler = strategy.build_sampler()
         assert isinstance(sampler, EnumeratedTestSampler)
         assert all(isinstance(test, Test) for test in sampler.tests)
@@ -193,7 +193,7 @@ class TestStrategies:
         circuit = rand_circuit(nqubits, depth, fx_rng)
         graph: Graph = circuit.transpile().pattern.to_opengraph().graph
 
-        strategy: VerificationStrategy[Graph] = RandomTrapsV2(graph)
+        strategy: VerificationStrategy = RandomTrapsV2(graph)
         sampler = strategy.build_sampler()
         assert isinstance(sampler, RandomTestSampler)
 

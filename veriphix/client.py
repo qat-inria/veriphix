@@ -49,7 +49,7 @@ if TYPE_CHECKING:
     type MeasuredNode = int
     type OutputNode = int
     type Domain = frozenset[MeasuredNode]
-    from veriphix.strategies import Graph, Test
+    from veriphix.strategies import Test
 
 
 @dataclass
@@ -456,7 +456,7 @@ class ClientV2:
         self,
         clean_pattern: CleanPattern,
         input_state: Sequence[PlanarState],
-        protocol: VerificationProtocolV2[Graph],
+        protocol: VerificationProtocolV2,
         rng: Generator | None = None,
         *,
         stacklevel: int = 1,
