@@ -133,7 +133,7 @@ class RandomTestSampler(TestSampler):
 
 
 @dataclass
-class VerificationStrategy[Graph](ABC):
+class VerificationStrategy(ABC):
     """Base class for verification strategies."""
 
     graph: Graph
@@ -144,7 +144,7 @@ class VerificationStrategy[Graph](ABC):
 
 
 @dataclass
-class DummylessV2(VerificationStrategy[Graph]):
+class DummylessV2(VerificationStrategy):
     odd_pair_generator: OddPairGeneratorFn = odd_pair_generators_bfs
 
     @override
@@ -177,7 +177,7 @@ class DummylessV2(VerificationStrategy[Graph]):
 
 
 @dataclass
-class FK12V2(VerificationStrategy[Graph]):
+class FK12V2(VerificationStrategy):
     manual_coloring: Sequence[set[Node]] | None = None
 
     @override
@@ -214,7 +214,7 @@ class FK12V2(VerificationStrategy[Graph]):
 
 
 @dataclass
-class RandomTrapsV2(VerificationStrategy[Graph]):
+class RandomTrapsV2(VerificationStrategy):
     @override
     def build_sampler(self) -> RandomTestSampler:
         return RandomTestSampler(self.graph)

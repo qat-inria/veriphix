@@ -17,10 +17,10 @@ class Round(Enum):
     Test = enum.auto()
 
 
-class VerificationProtocol[Graph]:
+class VerificationProtocol:
     n_comp: int
     n_test: int
-    strategy: VerificationStrategy[Graph]
+    strategy: VerificationStrategy
 
     def shuffle_rounds(self, rng: Generator | None, *, stacklevel: int = 1) -> list[Round]:
         rng = ensure_rng(stacklevel=stacklevel + 1)
