@@ -9,7 +9,7 @@ from graphix.rng import ensure_rng
 if TYPE_CHECKING:
     from numpy.random import Generator
 
-    from veriphix.strategies import Graph, VerificationStrategy
+    from veriphix.strategies import VerificationStrategy
 
 
 class Round(Enum):
@@ -22,12 +22,8 @@ class VerificationProtocol[Graph]:
     n_test: int
     strategy: VerificationStrategy[Graph]
 
-    @property
-    def _rounds(self) -> tuple[Round, ...]:
-        return (Round.Computation,) * self.n_comp + (Round.Test,) * self.n_test
-
     def shuffle_rounds(self, rng: Generator | None, *, stacklevel: int = 1) -> list[Round]:
         rng = ensure_rng(stacklevel=stacklevel + 1)
-        rounds = list(self._rounds)
+        rounds = [Round.Computation] * self.n_comp + [Round.Test] * self.n_test
         rng.shuffle(rounds)
         return rounds
