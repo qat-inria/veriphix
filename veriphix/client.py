@@ -21,7 +21,7 @@ from typing_extensions import override
 from veriphix.blinding import SecretDatas, Secrets
 from veriphix.malicious_noise_model import MaliciousNoiseModel
 from veriphix.measure import DelegateMeasureMethod
-from veriphix.prepare import ClientPrepareMethod as ClientPrepareMethodV2
+from veriphix.prepare import DelegatePrepareMethod
 from veriphix.protocol import Round
 from veriphix.protocol import VerificationProtocol as VerificationProtocolV2
 from veriphix.protocols import FK12, VerificationProtocol
@@ -409,11 +409,11 @@ class TestMeasureMethod(BlindMeasureMethod):
 @dataclass
 class Runnable:  # tobe renamed Run
     public: Pattern
-    measure_method: MeasureMethod
-    prepare_method: PrepareMethod
+    measure_method: DelegateMeasureMethod
+    prepare_method: DelegatePrepareMethod
 
 
-type RunOrTestRun = Runnable | tuple[Runnable, Test]
+type TestOr[_R] = _R | tuple[_R, Test]
 
 
 @dataclass(frozen=True)
@@ -445,7 +445,7 @@ class ClientV2:
 
         # states_mapping maps a blinded state to ALL nodes, inputs and ancillas
         preparation_bank = self.blind_states(secrets, states_mapping)
-        prepare_method = ClientPrepareMethodV2(preparation_bank)
+        prepare_method = DelegatePrepareMethod(preparation_bank)
 
         # At this stage, input nodes have not been addded the backend, but the prepare method has the capability to do so.
         # This is the responsability of the method who runs the protocol
@@ -460,7 +460,7 @@ class ClientV2:
         rng: Generator | None = None,
         *,
         stacklevel: int = 1,
-    ) -> Iterator[RunOrTestRun]:
+    ) -> Iterator[TestOr[Runnable]]:
         # Add support for input_state = None
 
         computation_states_mapping = ClientV2.generate_computation_states(clean_pattern.public, input_state)

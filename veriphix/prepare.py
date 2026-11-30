@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 
 
 @dataclass
-class ClientPrepareMethod(PrepareMethod):
+class DelegatePrepareMethod(PrepareMethod):
     preparation_bank: dict[Node, Statevector]  # Should map every node in the graph, including inputs
 
     def prepare_node(self, backend: Backend[_StateT], node: Node) -> None:
