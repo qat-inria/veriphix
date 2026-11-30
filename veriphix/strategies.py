@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
-from functools import reduce
+from dataclasses import dataclass, field
+from functools import cached_property, reduce
 from operator import mul
 from typing import TYPE_CHECKING
 
@@ -29,11 +29,15 @@ if TYPE_CHECKING:
     _T = TypeVar("_T")
 
 
-@dataclass
+@dataclass(frozen=True)
 class Test:
     graph: Graph
     traps: frozenset[Trap]
-    stabilizer: PauliString
+    meas_basis: Axis = field(default=Axis.X)
+
+    @cached_property
+    def stabilizer(self) -> PauliString:
+        return build_stabilizer(self.traps, self.graph, self.meas_basis)
 
 
 def get_graph_clifford_structure(graph: Graph) -> stim.Tableau:
@@ -124,9 +128,8 @@ class RandomTestSampler(TestSampler):
             if bits.any():
                 break
         random_nodes: frozenset[int] = frozenset(node for node, b in zip(nodes, bits, strict=True) if b)
-        traps = frozenset({random_nodes})
 
-        return Test(graph=self.graph, traps=traps, stabilizer=build_stabilizer(traps, self.graph))
+        return Test(graph=self.graph, traps=frozenset({random_nodes}))
 
 
 @dataclass
@@ -168,11 +171,7 @@ class Dummyless(VerificationStrategy[Graph]):
         generators.extend(self.odd_pair_generator(self.graph, stabdict, rfull))
 
         # Step 4: create tests — each generator's node_indices form one multi-qubit trap
-        tests: list[Test] = []
-        for gs in generators:
-            traps = frozenset({frozenset(gs.node_indices)})
-            stabilizer = build_stabilizer(traps, self.graph)
-            tests.append(Test(graph=self.graph, traps=traps, stabilizer=stabilizer))
+        tests: list[Test] = [Test(graph=self.graph, traps=frozenset({frozenset(gs.node_indices)})) for gs in generators]
 
         return EnumeratedTestSampler(tests)
 
@@ -206,12 +205,10 @@ class FK12(VerificationStrategy[Graph]):
             colors = set(nodes_by_color.keys())
 
         # Create the tests : one per color
-        tests: list[Test] = []
-        for color in colors:
-            # 1 color = 1 test = 1 collection of single-qubit traps
-            traps = frozenset(frozenset([colored_node]) for colored_node in nodes_by_color[color])
-            stabilizer = build_stabilizer(traps, self.graph)
-            tests.append(Test(graph=self.graph, traps=traps, stabilizer=stabilizer))
+        tests: list[Test] = [
+            Test(graph=self.graph, traps=frozenset(frozenset([colored_node]) for colored_node in nodes_by_color[color]))
+            for color in colors
+        ]
 
         return EnumeratedTestSampler(tests)
 
