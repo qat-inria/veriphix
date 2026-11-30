@@ -19,6 +19,7 @@ from graphix.states import BasicStates, State
 from typing_extensions import override
 
 from veriphix.blinding import SecretDatas, Secrets
+from veriphix.delegate import Runner, delegate
 from veriphix.malicious_noise_model import MaliciousNoiseModel
 from veriphix.measure import DelegateMeasureMethod
 from veriphix.prepare import DelegatePrepareMethod
@@ -483,6 +484,23 @@ class ClientV2:
                     yield self.build_run(clean_pattern, test_states_mapping, None, rng, stacklevel=stacklevel + 1), test
                 case _:
                     assert_never(r)
+
+    def run_protocol(
+        self,
+        pattern: Pattern,
+        input_state: Sequence[PlanarState],
+        protocol: VerificationProtocolV2,
+        runner: Runner[_StateT],
+        rng: Generator | None = None,
+        *,
+        stacklevel: int = 1,
+    ) -> ProtocolOutcome:
+
+        clean_pattern = CleanPattern.from_pattern(pattern)
+        run_stream = self.stream_runs(clean_pattern, input_state, protocol, rng, stacklevel=stacklevel + 1)
+        results_stream = delegate(run_stream, runner)  # This is a lazy iterator Iterator[TestOr[RunResult]]
+
+        ### Combine data into ProtocolOutcome
 
     @staticmethod
     def generate_computation_states(public: Pattern, input_state: Sequence[PlanarState]) -> dict[Node, PlanarState]:
