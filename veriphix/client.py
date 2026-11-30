@@ -18,8 +18,6 @@ from graphix.simulator import MeasureMethod, PrepareMethod
 from graphix.states import BasicStates, State
 from typing_extensions import override
 
-from veriphix.secrets import SecretFlags
-from veriphix.secrets import Secrets as SecretsV2
 from veriphix.blinding import SecretDatas, Secrets
 from veriphix.malicious_noise_model import MaliciousNoiseModel
 from veriphix.measure import DelegateMeasureMethod
@@ -27,6 +25,8 @@ from veriphix.prepare import ClientPrepareMethod as ClientPrepareMethodV2
 from veriphix.protocol import Round
 from veriphix.protocol import VerificationProtocol as VerificationProtocolV2
 from veriphix.protocols import FK12, VerificationProtocol
+from veriphix.secrets import SecretFlags
+from veriphix.secrets import Secrets as SecretsV2
 from veriphix.strategies import get_graph_clifford_structure
 from veriphix.verifying import ComputationRun, ResultAnalysis, Run, RunResult, TrappifiedSchemeParameters
 

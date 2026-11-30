@@ -1,3 +1,5 @@
+"""Blinding secrets of the Client in the delegated MBQC protocols."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -25,10 +27,15 @@ if TYPE_CHECKING:
 class SecretFlags:
     """Toggles for which blinding secrets are generated.
 
-    - ``r``: the one-time-pad applied to every node, so that every result
-      (including a quantum output) is masked.
-    - ``a``: the ``X``-Pauli encryption, only meaningful on input nodes.
-    - ``theta``: the ``Z``-rotation encryption applied to every measured node.
+    Attributes
+    ----------
+    r : bool
+        Generate the ``Z`` one-time-pad applied to every node, so that every
+        result (including a quantum output) is masked.
+    a : bool
+        Generate the ``X``-Pauli encryption, only meaningful on input nodes.
+    theta : bool
+        Generate the ``Z``-rotation encryption applied to every measured node.
     """
 
     r: bool = True
@@ -44,13 +51,18 @@ class Secrets:
     ``1``, so that ``node in secrets.r`` reads as "the bit ``r`` of ``node`` is
     set". Disabled secrets are simply empty.
 
-    - ``r``: nodes whose outcome is masked by the ``Z`` one-time-pad.
-    - ``a``: input nodes encrypted by the ``X`` Pauli.
-    - ``theta``: the ``Z``-rotation angle of each measured node (``0`` when
-      disabled).
-    - ``decoding_r``: nodes whose returned outcome must be flipped by the
-      Client, i.e. ``r(i) ^ a_N(i)`` where ``a_N(i)`` is the parity of the ``a``
-      secrets of the neighbours of ``i``.
+    Attributes
+    ----------
+    r : frozenset[Node]
+        Nodes whose outcome is masked by the ``Z`` one-time-pad.
+    a : frozenset[InputNode]
+        Input nodes encrypted by the ``X`` Pauli.
+    theta : Mapping[MeasuredNode, Angle]
+        The ``Z``-rotation angle of each measured node (``0`` when disabled).
+    decoding_r : frozenset[Node]
+        Nodes whose returned outcome must be flipped by the Client, i.e.
+        ``r(i) ^ a_N(i)`` where ``a_N(i)`` is the parity of the ``a`` secrets
+        of the neighbours of ``i``.
     """
 
     r: frozenset[Node]
@@ -62,6 +74,25 @@ class Secrets:
     def sample(
         cls, og: OpenGraph[_AM_co], flags: SecretFlags, rng: Generator | None = None, *, stacklevel: int = 1
     ) -> Secrets:
+        """Draw uniformly random secrets for an open graph.
+
+        Parameters
+        ----------
+        og : OpenGraph
+            The open graph of the pattern to blind.
+        flags : SecretFlags
+            Which secrets to generate. Disabled ``r`` and ``a`` are empty and
+            disabled ``theta`` is ``0`` on every measured node.
+        rng : Generator, optional
+            Random number generator. A fresh one is created if ``None``.
+        stacklevel : int, optional
+            Stack level for the warning emitted when ``rng`` is ``None``.
+
+        Returns
+        -------
+        Secrets
+            The sampled secrets, with ``decoding_r`` precomputed.
+        """
         rng = ensure_rng(rng, stacklevel=stacklevel + 1)
         r = frozenset(node for node in og.graph.nodes if rng.integers(2)) if flags.r else frozenset()
         a = frozenset(node for node in og.input_nodes if rng.integers(2)) if flags.a else frozenset()
@@ -77,12 +108,24 @@ class Secrets:
         order, ``Z(theta) Z(r) X(a)`` on top of it: the ``X`` encryption ``a``
         (input nodes only), the ``Z`` one-time-pad ``r``, then the ``theta``
         Z-rotation.
+
+        Parameters
+        ----------
+        node : Node
+            The node whose secrets are used.
+        state : State
+            The unblinded single-qubit state.
+
+        Returns
+        -------
+        Statevector
+            The blinded single-qubit state.
         """
         sv = Statevector(data=state, nqubit=1)
-        if theta := self.theta.get(node):
-            sv.evolve_single(op=np.diag([1, np.exp(1j * angle_to_rad(theta))]).astype(np.complex128), qubit=0)
         if node in self.a:
             sv.evolve_single(op=Pauli.X.matrix, qubit=0)
         if node in self.r:
             sv.evolve_single(op=Pauli.Z.matrix, qubit=0)
+        if theta := self.theta.get(node):
+            sv.evolve_single(op=np.diag([1, np.exp(1j * angle_to_rad(theta))]).astype(np.complex128), qubit=0)
         return sv
