@@ -11,14 +11,25 @@ from graphix._linalg import MatGF2
 from graphix.random_objects import rand_circuit
 from graphix.sim.statevec import StatevectorBackend
 from graphix_qasm_parser import OpenQASMParser
+from stim import PauliString
 
 from veriphix.blinding import Secrets
 from veriphix.client import Client
 from veriphix.protocols import FK12, Dummyless, RandomTraps, VerificationProtocol
+from veriphix.strategies import (
+    Test,
+    FK12V2,
+    DummylessV2,
+    RandomTrapsV2,
+    VerificationStrategy,
+    EnumeratedTestSampler,
+    RandomTestSampler,
+)
 
 if TYPE_CHECKING:
     from graphix import Pattern
     from numpy.random import Generator
+    from veriphix.strategies import Graph
 
 
 class TestProtocols:
@@ -157,3 +168,35 @@ class TestProtocols:
         # so the generators must span a space of dimension |V| - n_components.
         n_components = nx.number_connected_components(client.graph)
         assert rank == len(client.graph.nodes) - n_components
+
+
+class TestStrategies:
+    @pytest.mark.parametrize("strategy_cls", (FK12V2, DummylessV2))
+    def test_enumerated_test_workflow(self, fx_rng: Generator, strategy_cls: type[VerificationStrategy[Graph]]) -> None:
+        nqubits = 3
+        depth = 5
+        circuit = rand_circuit(nqubits, depth, fx_rng)
+        graph: Graph = circuit.transpile().pattern.to_opengraph().graph
+
+        strategy: VerificationStrategy[Graph] = strategy_cls(graph)
+        sampler = strategy.build_sampler()
+        assert isinstance(sampler, EnumeratedTestSampler)
+        assert all(isinstance(test, Test) for test in sampler.tests)
+
+        test = sampler.sample_test(fx_rng)
+        assert test in sampler.tests
+        assert isinstance(test.stabilizer, PauliString)
+
+    def test_random_test_workflow(self, fx_rng: Generator) -> None:
+        nqubits = 3
+        depth = 5
+        circuit = rand_circuit(nqubits, depth, fx_rng)
+        graph: Graph = circuit.transpile().pattern.to_opengraph().graph
+
+        strategy: VerificationStrategy[Graph] = RandomTrapsV2(graph)
+        sampler = strategy.build_sampler()
+        assert isinstance(sampler, RandomTestSampler)
+
+        test = sampler.sample_test(fx_rng)
+        assert isinstance(test, Test)
+        assert isinstance(test.stabilizer, PauliString)
