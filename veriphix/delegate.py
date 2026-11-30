@@ -49,6 +49,7 @@ class Runner[StateT]:
         return dict(run.measure_method.results)  # return fresh copy
 
     # Do we have to restart the backend?
+    # This is NECESSARY if there are unmeasured nodes (quantum outputs)
 
 
 def delegate(run_stream: Iterator[TestOr[Runnable]], runner: Runner[_StateT]) -> Iterator[TestOr[RunResult]]:

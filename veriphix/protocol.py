@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import enum
+from dataclasses import dataclass
 from enum import Enum
 from typing import TYPE_CHECKING
 
@@ -17,6 +18,7 @@ class Round(Enum):
     Test = enum.auto()
 
 
+@dataclass(frozen=True)
 class VerificationProtocol:
     n_comp: int
     n_test: int

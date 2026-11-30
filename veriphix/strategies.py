@@ -4,7 +4,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from functools import cached_property, reduce
 from operator import mul
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 import networkx as nx
 import stim
@@ -35,7 +35,7 @@ class Test:
     traps: frozenset[Trap]
     meas_basis: Axis = field(default=Axis.X)
 
-    @cached_property
+    @cached_property  # It seems that we are calling .stablizer once
     def stabilizer(self) -> PauliString:
         return build_stabilizer(self.traps, self.graph, self.meas_basis)
 

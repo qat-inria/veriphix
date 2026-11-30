@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from math import ceil
 from typing import TYPE_CHECKING, assert_never, cast
 
+import numpy as np
 from graphix import Plane
 from graphix.clifford import Clifford
 from graphix.command import BaseCommand, BaseM, BaseN, Command, CommandKind
@@ -29,6 +30,7 @@ from veriphix.protocols import FK12, VerificationProtocol
 from veriphix.secrets import SecretFlags
 from veriphix.secrets import Secrets as SecretsV2
 from veriphix.strategies import get_graph_clifford_structure
+from veriphix.tasks import Task
 from veriphix.verifying import ComputationRun, ResultAnalysis, Run, RunResult, TrappifiedSchemeParameters
 
 if TYPE_CHECKING:
@@ -50,6 +52,8 @@ if TYPE_CHECKING:
     type MeasuredNode = int
     type OutputNode = int
     type Domain = frozenset[MeasuredNode]
+    import numpy.typing as npt
+
     from veriphix.strategies import Test
 
 
@@ -421,7 +425,8 @@ type TestOr[_R] = _R | tuple[_R, Test]
 class ClientV2:
     secret_flags: SecretFlags = dataclasses.field(default_factory=SecretFlags)
 
-    def build_run(
+    # Maybe rename build_runnable
+    def build_runnable(
         self,
         clean_pattern: CleanPattern,
         states_mapping: Mapping[Node, State],
@@ -471,7 +476,7 @@ class ClientV2:
         for r in protocol.shuffle_rounds(rng, stacklevel=stacklevel + 1):
             match r:
                 case Round.Computation:
-                    yield self.build_run(
+                    yield self.build_runnable(
                         clean_pattern,
                         computation_states_mapping,
                         clean_pattern.private.measurements,
@@ -481,7 +486,10 @@ class ClientV2:
                 case Round.Test:
                     test = sampler.sample_test(rng, stacklevel=stacklevel + 1)
                     test_states_mapping = ClientV2.generate_test_states(nodes, test.stabilizer)  # Unblinded states
-                    yield self.build_run(clean_pattern, test_states_mapping, None, rng, stacklevel=stacklevel + 1), test
+                    yield (
+                        self.build_runnable(clean_pattern, test_states_mapping, None, rng, stacklevel=stacklevel + 1),
+                        test,
+                    )
                 case _:
                     assert_never(r)
 
@@ -497,10 +505,39 @@ class ClientV2:
     ) -> ProtocolOutcome:
 
         clean_pattern = CleanPattern.from_pattern(pattern)
+
+        # Here we need to add M commands on the outputs, and store which were the output nodes
+
         run_stream = self.stream_runs(clean_pattern, input_state, protocol, rng, stacklevel=stacklevel + 1)
         results_stream = delegate(run_stream, runner)  # This is a lazy iterator Iterator[TestOr[RunResult]]
 
-        ### Combine data into ProtocolOutcome
+        # outcome_table: npt.NDArray[np.bool]
+        # test_rows: dict[Row, Test]
+        # node_col_mapping: dict[Node, Col]
+        # output_nodes: set[Node] #
+        #
+        #
+        sorted_nodes = sorted(pattern.nodes())  # all nodes are measured
+        test_rows: dict[Row, Test] = {}
+
+        ncols = len(sorted_nodes)
+        nrows = protocol.n_comp + protocol.n_test
+        outcome_table = np.empty((nrows, ncols), dtype=np.bool)
+
+        for row, item in enumerate(results_stream):
+            match item:
+                case dict():  # RunResult -> dict[int, Outcome]
+                    result = item
+                case result, test:
+                    test_rows[row] = test
+
+            for col, node in enumerate(sorted_nodes):
+                outcome_table[row, col] = bool(result[node])
+
+        outcome_table = np.array(outcome_table).astype(np.bool)
+        node_col_mapping = {node: idx for idx, node in enumerate(sorted_nodes)}
+
+        return ProtocolOutcome(outcome_table, test_rows, node_col_mapping, output_nodes)
 
     @staticmethod
     def generate_computation_states(public: Pattern, input_state: Sequence[PlanarState]) -> dict[Node, PlanarState]:
@@ -533,6 +570,60 @@ class ClientV2:
         return {
             node: Statevector(secrets.blind_qubit(node=node, state=state)) for node, state in states_mapping.items()
         }
+
+
+type Row = int
+type Col = int
+from veriphix.strategies import Trap
+
+_T = TypeVar("_T", bound=np.generic)
+_R = TypeVar("_R", bound=np.generic)
+
+
+@dataclass(frozen=True)
+class ProtocolOutcome:
+    outcome_table: npt.NDArray[np.bool]
+    test_rows: dict[Row, Test]
+    node_col_mapping: dict[Node, Col]
+    output_nodes: set[Node]
+
+    def get_aggregated_computation_result(self, task: Task[_T, _R]) -> _R:
+        """Form of _T depends on the task. For BQP it should be a bool, whereas for OE a float."""
+        computation_results = self.get_all_computation_results(task)
+        return task.aggregator(computation_results)
+
+    def get_all_computation_results(self, task: Task[_T, _R]) -> npt.NDArray[_T]:
+        row_idx = [row for row in range(len(self.outcome_table)) if row not in self.test_rows]
+        output_outcomes = self.outcome_table[row_idx, list(self.output_nodes)]
+        return task.analyzer(output_outcomes)
+
+    def get_test_results(self) -> dict[Row, tuple[Test, bool]]:
+
+        trap_results = self.get_trap_results()
+        results: dict[Row, tuple[Test, bool]] = {}
+
+        for row, (test, trap_result) in trap_results.items():
+            results[row] = test, any(trap_result.values())
+
+        return results
+
+    def get_trap_results(self) -> dict[Row, tuple[Test, dict[Trap, bool]]]:
+        results: dict[Row, tuple[Test, dict[Trap, bool]]] = {}
+        for row, test in self.test_rows.items():
+            trap_result: dict[Trap, bool] = {}
+            for trap in test.traps:
+                trap_idx = [self.node_col_mapping[node] for node in trap]
+                outcomes = self.outcome_table[row, trap_idx]
+                trap_outcome = np.sum(outcomes) % 2 ^ (test.stabilizer.sign == -1)
+                trap_result[trap] = bool(trap_outcome)
+            results[row] = test, trap_result
+
+        return results
+
+    def decide_verification(self, threshold: float) -> bool:
+        """Return Yes if # failed rounds < threshold, else No."""
+        test_results = self.get_test_results()
+        return bool(np.mean([val for _, val in test_results.values()]) < threshold)
 
 
 @dataclass
@@ -572,6 +663,9 @@ class CleanPattern:
         measurements = {}
         x_byproducts = {}
         z_byproducts = {}
+
+        # [MUN]: This function only preserves the semantics of the pattern if the input pattern is standardized
+        # because intermediate X,Z corrections are not propagated
 
         for cmd in pattern:
             match cmd.kind:
