@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from graphix.command import BaseM, Command
     from graphix.measurements import Outcome
 
-    from veriphix.blind import Secrets
+    from veriphix.secrets import Secrets
     from veriphix.client import Node
 
 

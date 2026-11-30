@@ -18,8 +18,8 @@ from graphix.simulator import MeasureMethod, PrepareMethod
 from graphix.states import BasicStates, State
 from typing_extensions import override
 
-from veriphix.blind import SecretFlags
-from veriphix.blind import Secrets as SecretsV2
+from veriphix.secrets import SecretFlags
+from veriphix.secrets import Secrets as SecretsV2
 from veriphix.blinding import SecretDatas, Secrets
 from veriphix.malicious_noise_model import MaliciousNoiseModel
 from veriphix.measure import DelegateMeasureMethod
