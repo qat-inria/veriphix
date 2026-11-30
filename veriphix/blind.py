@@ -11,15 +11,14 @@ from graphix.rng import ensure_rng
 from graphix.sim.statevec import Statevector
 
 if TYPE_CHECKING:
-    import numpy.typing as npt
+    from collections.abc import Mapping
+
     from graphix.fundamentals import Angle
     from graphix.opengraph import _AM_co
     from graphix.states import State
     from numpy.random import Generator
 
     from veriphix.client import InputNode, MeasuredNode, Node
-
-    type ArrayOrNone = npt.NDArray[np.complex128] | None
 
 
 @dataclass(frozen=True)
@@ -37,41 +36,40 @@ class SecretFlags:
     theta: bool = True
 
 
+@dataclass(frozen=True)
 class Secrets:
-    _r: dict[Node, bool]
-    _a: dict[InputNode, bool]
-    _a_neigh: dict[Node, bool]
-    _theta: dict[MeasuredNode, Angle]
-    decoding_r: dict[Node, bool]
+    """Blinding secrets of a single run, drawn with :meth:`sample`.
 
-    def __init__(
-        self, og: OpenGraph[_AM_co], flags: SecretFlags, rng: Generator | None = None, *, stacklevel: int = 1
-    ) -> None:
+    Boolean secrets are stored as the set of nodes for which the secret bit is
+    ``1``, so that ``node in secrets.r`` reads as "the bit ``r`` of ``node`` is
+    set". Disabled secrets are simply empty.
+
+    - ``r``: nodes whose outcome is masked by the ``Z`` one-time-pad.
+    - ``a``: input nodes encrypted by the ``X`` Pauli.
+    - ``theta``: the ``Z``-rotation angle of each measured node (``0`` when
+      disabled).
+    - ``decoding_r``: nodes whose returned outcome must be flipped by the
+      Client, i.e. ``r(i) ^ a_N(i)`` where ``a_N(i)`` is the parity of the ``a``
+      secrets of the neighbours of ``i``.
+    """
+
+    r: frozenset[Node]
+    a: frozenset[InputNode]
+    theta: Mapping[MeasuredNode, Angle]
+    decoding_r: frozenset[Node]
+
+    @classmethod
+    def sample(
+        cls, og: OpenGraph[_AM_co], flags: SecretFlags, rng: Generator | None = None, *, stacklevel: int = 1
+    ) -> Secrets:
         rng = ensure_rng(rng, stacklevel=stacklevel + 1)
+        r = frozenset(node for node in og.graph.nodes if rng.integers(2)) if flags.r else frozenset()
+        a = frozenset(node for node in og.input_nodes if rng.integers(2)) if flags.a else frozenset()
+        theta = {node: rng.integers(8) * ANGLE_PI / 4 if flags.theta else 0 for node in og.measurements}
+        a_neigh = frozenset(node for node in og.graph.nodes if sum(j in a for j in og.graph.neighbors(node)) % 2)
+        return cls(r=r, a=a, theta=theta, decoding_r=r ^ a_neigh)
 
-        self._r = {node: rng.integers(2) == 1 for node in og.graph.nodes} if flags.r else {}
-        self._a = {input_node: rng.integers(2) == 1 for input_node in og.input_nodes} if flags.a else {}
-        self._a_neigh = (
-            {node: sum([self.a(j) for j in og.neighbors(node)]) % 2 == 1 for node in og.graph.nodes} if flags.a else {}
-        )
-        self._theta = (
-            {measured_node: rng.integers(8) * ANGLE_PI / 4 for measured_node in og.measurements} if flags.theta else {}
-        )
-        self.decoding_r = {node: self.r(node) ^ self.a_neigh(node) for node in og.graph.nodes}
-
-    def r(self, node: Node) -> bool:
-        return self._r.get(node, False)
-
-    def a(self, node: InputNode) -> bool:
-        return self._a.get(node, False)
-
-    def a_neigh(self, node: Node) -> bool:
-        return self._a_neigh.get(node, False)
-
-    def blind_angle(self, node: MeasuredNode) -> Angle:
-        return self._theta.get(node, 0)
-
-    def blind_qubit(self, node: int, state: State) -> Statevector:
+    def blind_qubit(self, node: Node, state: State) -> Statevector:
         """Apply the secret-dependent blinding to a single prepared qubit.
 
         The unblinded ``state`` is the secret-independent computation state (the
@@ -80,20 +78,11 @@ class Secrets:
         (input nodes only), the ``Z`` one-time-pad ``r``, then the ``theta``
         Z-rotation.
         """
-
-        def zrot_blind(node: Node) -> ArrayOrNone:
-            if th := self._theta.get(node):
-                return np.array([[1, 0], [0, np.exp(1j * angle_to_rad(th))]], dtype=np.complex128)
-            return None
-
-        def x_blind(node: Node) -> ArrayOrNone:
-            return Pauli.X.matrix if self.a(node) else None
-
-        def z_blind(node: Node) -> ArrayOrNone:
-            return Pauli.Z.matrix if self.r(node) else None
-
-        single_qubit_sv = Statevector(data=state, nqubit=1)
-        for op in (zrot_blind(node), x_blind(node), z_blind(node)):
-            if op is not None:
-                single_qubit_sv.evolve_single(op=op, qubit=0)
-        return single_qubit_sv
+        sv = Statevector(data=state, nqubit=1)
+        if theta := self.theta.get(node):
+            sv.evolve_single(op=np.diag([1, np.exp(1j * angle_to_rad(theta))]).astype(np.complex128), qubit=0)
+        if node in self.a:
+            sv.evolve_single(op=Pauli.X.matrix, qubit=0)
+        if node in self.r:
+            sv.evolve_single(op=Pauli.Z.matrix, qubit=0)
+        return sv

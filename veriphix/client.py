@@ -430,7 +430,9 @@ class ClientV2:
         stacklevel: int = 1,
     ) -> Runnable:
         # [MUN] We are standardizing every time we generate a run, we should store the open graph in clean_pattern
-        secrets = SecretsV2(clean_pattern.public.to_opengraph(), self.secret_flags, rng=rng, stacklevel=stacklevel + 1)
+        secrets = SecretsV2.sample(
+            clean_pattern.public.to_opengraph(), self.secret_flags, rng=rng, stacklevel=stacklevel + 1
+        )
 
         # [MUN] The two commented lines below are pseudocode from meeting with Sami:
         # #decoding_keys = Blindness.propagate(secrets.a, secrets.r, public.graph) # -> r'(i) = r(i) ^ a_N(i)

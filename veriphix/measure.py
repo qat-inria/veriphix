@@ -26,7 +26,7 @@ class DelegateMeasureMethod(MeasureMethod):
 
     @override
     def describe_measurement(self, cmd: BaseM) -> BlochMeasurement:
-        secret_angle = self.secrets.blind_angle(cmd.node)
+        secret_angle = self.secrets.theta[cmd.node]
         if self.m_cmd_mapping is not None:  # Computation round
             m_cmd = self.m_cmd_mapping[cmd.node]
 
@@ -42,9 +42,9 @@ class DelegateMeasureMethod(MeasureMethod):
             bloch = measurement.to_bloch()
             # Compensate the blinding inside the measurement angle: the `a` encryption
             # flips the angle sign (it commutes the X Pauli through the measurement)
-            # and the `theta` encryption is added back via `blind_angle`.
+            # and the `theta` encryption is added back via `secret_angle`.
 
-            phase = Sign.minus_if(self.secrets.a(cmd.node))
+            phase = Sign.minus_if(cmd.node in self.secrets.a)
             angle = phase * bloch.angle + secret_angle
             return BlochMeasurement(angle, bloch.plane)
 
@@ -60,6 +60,6 @@ class DelegateMeasureMethod(MeasureMethod):
         # decrypts it with `xor r xor a_N` before storing it. `r` is the
         # one-time-pad applied to every node and `a_N` is the X encryption
         # propagated from the neighbours' `a` secrets.
-        if self.secrets.decoding_r[node]:
+        if node in self.secrets.decoding_r:
             result = toggle_outcome(result)
         self.results[node] = result
