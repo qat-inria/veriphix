@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 import networkx as nx
 import numpy as np
 import pytest
+from graphix import BasicStates, Pattern
 from graphix._linalg import MatGF2
 from graphix.random_objects import rand_circuit
 from graphix.sim.statevec import StatevectorBackend
@@ -14,21 +15,24 @@ from graphix_qasm_parser import OpenQASMParser
 from stim import PauliString
 
 from veriphix.blinding import Secrets
-from veriphix.client import Client
+from veriphix.client import Client, ClientV2
+from veriphix.delegate import Runner
+from veriphix.protocol import VerificationProtocol as VerificationProtocolV2
 from veriphix.protocols import FK12, Dummyless, RandomTraps, VerificationProtocol
 from veriphix.strategies import (
-    Test,
     FK12V2,
     DummylessV2,
-    RandomTrapsV2,
-    VerificationStrategy,
     EnumeratedTestSampler,
     RandomTestSampler,
+    RandomTrapsV2,
+    Test,
+    VerificationStrategy,
 )
+from veriphix.tasks import BQPComp
 
 if TYPE_CHECKING:
-    from graphix import Pattern
     from numpy.random import Generator
+
     from veriphix.strategies import Graph
 
 
@@ -200,3 +204,23 @@ class TestStrategies:
         test = sampler.sample_test(fx_rng)
         assert isinstance(test, Test)
         assert isinstance(test.stabilizer, PauliString)
+
+    @pytest.mark.parametrize("strategy_cls", (FK12V2,))
+    def test_all_strategies_noiseless(
+        self, fx_rng: np.random.Generator, strategy_cls: type[VerificationStrategy]
+    ) -> None:
+        nqubits = 3
+        depth = 5
+        circuit = rand_circuit(nqubits, depth, fx_rng)
+        pattern = circuit.transpile().pattern
+
+        task = BQPComp(pattern, index=0)
+        graph = task.pattern.to_opengraph().graph
+        strategy = strategy_cls(graph)
+        protocol = VerificationProtocolV2(n_comp=20, n_test=20, strategy=strategy)
+        runner = Runner(server_factory=StatevectorBackend, noise_model=None, rng=fx_rng)
+        input_state = [BasicStates.PLUS for _ in pattern.input_nodes]
+
+        client = ClientV2()
+        _ = client.run_protocol(task.pattern, input_state, protocol, runner, fx_rng)
+        # assert task.decide(outcome, threshold=0)
