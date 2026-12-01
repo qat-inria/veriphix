@@ -222,5 +222,5 @@ class TestStrategies:
         input_state = [BasicStates.PLUS for _ in pattern.input_nodes]
 
         client = ClientV2()
-        _ = client.run_protocol(task.pattern, input_state, protocol, runner, fx_rng)
-        # assert task.decide(outcome, threshold=0)
+        outcome = client.run_protocol(task.pattern, input_state, protocol, runner, fx_rng)
+        assert task.decide(outcome, threshold=0)
