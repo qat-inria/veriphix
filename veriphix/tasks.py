@@ -6,10 +6,11 @@ The currently handled tasks are BQP (rVBQC) and Observable Estimation (without P
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import TypeVar, override
+from typing import TypeVar, assert_never, override
 
 import numpy as np
 import numpy.typing as npt
+from graphix import Command, Pattern, PauliMeasurement
 
 from veriphix.strategies import Test, Trap
 
@@ -26,7 +27,6 @@ _T = TypeVar("_T", bound=np.generic)
 _R = TypeVar("_R", bound=np.generic)
 
 
-@dataclass
 class Task[_T: np.generic, _R: np.generic](ABC):  # noqa: UP049
     """Abstract base class for tasks.
     Only concerns computation rounds.
@@ -39,6 +39,9 @@ class Task[_T: np.generic, _R: np.generic](ABC):  # noqa: UP049
         Type of the result produced by the combination of the results of all computaiton rounds.
     """
 
+    pattern: Pattern  # pattern without outputs
+    output_nodes: list[int]
+
     @abstractmethod
     def analyzer(self, bs: npt.NDArray[np.bool]) -> npt.NDArray[_T]:
         """Analyze each computation round"""
@@ -50,16 +53,19 @@ class Task[_T: np.generic, _R: np.generic](ABC):  # noqa: UP049
         ...
 
 
-@dataclass
 class BQPComp(Task[np.bool, np.bool]):
     """Class for the BQP computation task.
     Its analysis is: from a bitstring take a bit, hence the parameter type bool.
     Its aggragation is: given all these outcomes return the majority vote, a bool, hence the second type instance.
     """
 
-    # TODO add predicate
-    # TODO add validation?
     index: int
+
+    def __init__(self, pattern: Pattern, index: int) -> None:  # Pattern here is something with flow and Ni=No
+        self.index = index
+        self.pattern, self.output_nodes = preprocess_pattern(
+            pattern, PauliString([1] * len(pattern.output_nodes))
+        )  # Measure everything on +X
 
     @override
     def analyzer(self, bs: npt.NDArray[np.bool]) -> npt.NDArray[np.bool]:
@@ -94,15 +100,14 @@ class BQPComp(Task[np.bool, np.bool]):
         return 2 * np.sum(comp_results) > len(comp_results)
 
 
-@dataclass
 class ObservableEstimation(Task[np.int_, np.float64]):
-    # TODO: discuss this: do we want the task to carry these fields to allow preprocessing?
-    # only works for binary observables
-    # is that reequired here? Maybe for a preprocessing phase ie incorporating the observable in the circuit.
-    obs: Observable
-    # precision of the computation? Is that required? here or later?
+    observable: Observable
     eps: float
-    output_nodes: list[int]
+
+    def __init__(self, pattern: Pattern, observable: Observable, eps: float) -> None:
+        self.observable = observable
+        self.eps = eps
+        self.pattern, self.output_nodes = preprocess_pattern(pattern, observable)
 
     @override
     def analyzer(self, bs: npt.NDArray[np.bool]) -> npt.NDArray[np.int_]:
@@ -177,3 +182,30 @@ class ProtocolOutcome:
         """Return Yes if # failed rounds < threshold, else No."""
         test_results = self.get_test_results()
         return bool(np.mean([val for _, val in test_results.values()]) < threshold)
+
+
+def preprocess_pattern(pattern: Pattern, observable: PauliString) -> tuple[Pattern, list[int]]:
+    """Modify a pattern by adding measurement commands to all output nodes."""
+    classical_pattern = pattern.copy()
+    output_nodes: list[int] = []
+
+    # The order of Paulis in `observable` matches the order of `pattern.output_nodes`
+
+    for onode, pauli in zip(pattern.output_nodes, observable, strict=True):
+        if pauli in {1, 2, 3}:
+            match pauli:
+                case 1:  # X
+                    measurement = PauliMeasurement.X
+                case 2:  # Y
+                    measurement = PauliMeasurement.Y
+                case 3:  # Z
+                    measurement = PauliMeasurement.Z
+                case _:
+                    assert_never(pauli)
+            output_nodes.append(onode)
+        else:
+            measurement = PauliMeasurement.X
+
+        classical_pattern.add(Command.M(node=onode, measurement=measurement))
+
+    return classical_pattern, output_nodes
