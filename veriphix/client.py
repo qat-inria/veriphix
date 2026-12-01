@@ -410,9 +410,10 @@ class TestMeasureMethod(BlindMeasureMethod):
 
         return Measurement.XY(angle)
 
+type BlindState = Statevector
 
-@dataclass
-class Runnable:  # tobe renamed Run
+@dataclass(frozen=True)
+class Runnable:
     public: Pattern
     measure_method: DelegateMeasureMethod
     prepare_method: DelegatePrepareMethod
@@ -555,17 +556,11 @@ class ClientV2:
 
         return states_mapping
 
-    # [MUN]
-    # This implementation doesn't require graph nodes to be indexed from 0 to n-1 qubits
-    # Code in TestRun.delegate assumed so
     @staticmethod
     def generate_test_states(nodes: AbstractSet[int], stabilizer: PauliString) -> dict[Node, PlanarState]:
         return dict(zip(nodes, (Pauli(IXYZ_VALUES[pauli]).eigenstate() for pauli in stabilizer), strict=True))  # type: ignore[attr-defined]
 
     def blind_states(self, secrets: SecretsV2, states_mapping: Mapping[Node, State]) -> dict[Node, Statevector]:
-        """
-        The Client creates the qubits and blind them in its preparation_bank
-        """
         # Should we have "blind_state" instead of "blind_qubit" ?
         return {
             node: Statevector(secrets.blind_qubit(node=node, state=state)) for node, state in states_mapping.items()

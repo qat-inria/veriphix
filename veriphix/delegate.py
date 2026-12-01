@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
-class Runner[StateT]:
+class Runner[_StateT]:
     server: Backend[_StateT]
     noise_model: NoiseModel | None = None
     rng: Generator | None = None
