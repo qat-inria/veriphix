@@ -582,6 +582,8 @@ class CleanPattern:
         x_byproducts = {}
         z_byproducts = {}
 
+
+
         # [MUN]: This function only preserves the semantics of the pattern if the input pattern is standardized
         # because intermediate X,Z corrections are not propagated
 
@@ -599,11 +601,9 @@ class CleanPattern:
                         x_byproducts[cmd.node] = frozenset(cmd.domain)
                 case CommandKind.M:
                     measurements[cmd.node] = cmd
-                    new_cmd: BaseCommand = BaseM(node=cmd.node)
+                    public.add(cast("CommandType", BaseM(node=cmd.node)))
                 case _:
-                    new_cmd = cmd
-
-            public.add(cast("CommandType", new_cmd))
+                    public.add(cmd)
 
         public.reorder_output_nodes(pattern.output_nodes)
         private = PrivateData(measurements, x_byproducts, z_byproducts)
