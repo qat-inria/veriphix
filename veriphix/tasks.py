@@ -60,9 +60,9 @@ class Task[_T: np.generic, _R: np.generic](ABC):  # noqa: UP049
         ...
 
     def decide(self, delegation_outcome: ProtocolOutcome, threshold: float) -> bool:
-        """Return Yes if # failed rounds < threshold, else No."""
+        """Return Yes if # failed rounds <= threshold, else No."""
         test_results = self.extract_test_results(delegation_outcome)
-        return bool(np.mean([val for _, val in test_results.values()]) < threshold)
+        return bool(np.mean([val for _, val in test_results.values()]) <= threshold)
 
     def aggregate_computation_results(self, delegation_outcome: ProtocolOutcome) -> _R:
         """Form of _T depends on the task. For BQP it should be a bool, whereas for OE a float."""
