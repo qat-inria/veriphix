@@ -7,10 +7,15 @@ from typing import TYPE_CHECKING
 
 from graphix.rng import ensure_rng
 
+from veriphix.strategies import Test
+
 if TYPE_CHECKING:
     from numpy.random import Generator
 
     from veriphix.strategies import VerificationStrategy
+
+
+type TestOr[_R] = _R | tuple[_R, Test]
 
 
 class Round(Enum):

@@ -19,16 +19,21 @@ from graphix.simulator import MeasureMethod, PrepareMethod
 from graphix.states import BasicStates, State
 from typing_extensions import override
 
+from veriphix.blind import (
+    ComputationMeasurements,
+    DelegateMeasureMethod,
+    DelegatePrepareMethod,
+    FixedMeasurements,
+    SecretFlags,
+)
+from veriphix.blind import Secrets as SecretsV2
+from veriphix.blind.measure import MeasurementPlan
 from veriphix.blinding import SecretDatas, Secrets
 from veriphix.delegate import Runnable, Runner, delegate
 from veriphix.malicious_noise_model import MaliciousNoiseModel
-from veriphix.measure import ComputationMeasurements, DelegateMeasureMethod, FixedMeasurements, MeasurementPlan
-from veriphix.prepare import DelegatePrepareMethod
-from veriphix.protocol import Round
+from veriphix.protocol import Round, TestOr
 from veriphix.protocol import VerificationProtocol as VerificationProtocolV2
 from veriphix.protocols import FK12, VerificationProtocol
-from veriphix.secrets import SecretFlags
-from veriphix.secrets import Secrets as SecretsV2
 from veriphix.strategies import get_graph_clifford_structure
 from veriphix.tasks import ProtocolOutcome
 from veriphix.verifying import ComputationRun, ResultAnalysis, Run, RunResult, TrappifiedSchemeParameters
@@ -408,9 +413,6 @@ class TestMeasureMethod(BlindMeasureMethod):
         angle = self._client.secret_datas.blind_angle(cmd.node)
 
         return Measurement.XY(angle)
-
-
-type TestOr[_R] = _R | tuple[_R, Test]
 
 
 @dataclass(frozen=True)
