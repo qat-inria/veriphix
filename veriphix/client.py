@@ -492,6 +492,7 @@ class ClientV2:
 
         # Here we need to add M commands on the outputs, and store which were the output nodes
 
+
         run_stream = self.stream_runs(clean_pattern, input_state, protocol, rng, stacklevel=stacklevel + 1)
         results_stream = delegate(run_stream, runner)  # This is a lazy iterator Iterator[TestOr[RunResult]]
 
@@ -548,6 +549,34 @@ class ClientV2:
         return {
             node: Statevector(secrets.blind_qubit(node=node, state=state)) for node, state in states_mapping.items()
         }
+
+
+def preprocess_pattern(pattern: Pattern, observable: PauliString | None = None) -> Pattern:
+    """Modify a pattern by adding measurement commands to all output nodes."""
+    n_outputs = len(pattern.output_nodes)
+
+    # Default measurement bases for commands
+    measurement_bases: list[Measurement] = [Measurement.X for _ in range(n_outputs)]
+
+    # Update measurment bases if observable given
+    if observable is not None:
+        assert len(observable) == len(pattern.output_nodes)
+        # Here assuming the order of Paulis in `observable` matches the order of `pattern.output_nodes`
+        for i, pauli in enumerate(observable):
+            match pauli:
+                case 1: # X
+                    measurement_bases[i] = Measurement.X
+                case 2: # Y
+                    measurement_bases[i] = Measurement.Y
+                case 3: # Z
+                    measurement_bases[i] = Measurement.Z
+                case 0: # I
+                    pass
+
+    # Add measurement commands
+    for j, onode in enumerate(pattern.output_nodes):
+        pattern.add(Command.M(node=onode, measurement=measurement_bases[j]))
+    return pattern
 
 
 @dataclass
