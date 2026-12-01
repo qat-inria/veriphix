@@ -11,7 +11,6 @@ import stim
 from graphix.fundamentals import Axis
 from graphix.rng import ensure_rng
 from stim import PauliString
-from typing_extensions import override
 
 from veriphix.protocols import GraphStabilizer, OddPairGeneratorFn, odd_pair_generators_bfs
 

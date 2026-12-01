@@ -5,22 +5,30 @@ from typing import TYPE_CHECKING
 
 from graphix.simulator import PatternSimulator
 
-from veriphix.client import Runnable
-
 if TYPE_CHECKING:
     from collections.abc import Iterator
     from typing import TypeVar
 
+    from graphix import Pattern
     from graphix.measurements import Outcome
     from graphix.noise_models import NoiseModel
     from graphix.sim.base_backend import Backend
     from numpy.random import Generator
 
     from veriphix.client import TestOr
+    from veriphix.measure import DelegateMeasureMethod
+    from veriphix.prepare import DelegatePrepareMethod
 
     _StateT = TypeVar("_StateT")
 
     type RunResult = dict[int, Outcome]
+
+
+@dataclass(frozen=True)
+class Runnable:
+    public: Pattern
+    measure_method: DelegateMeasureMethod
+    prepare_method: DelegatePrepareMethod
 
 
 @dataclass(frozen=True)

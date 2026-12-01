@@ -20,9 +20,9 @@ from graphix.states import BasicStates, State
 from typing_extensions import override
 
 from veriphix.blinding import SecretDatas, Secrets
-from veriphix.delegate import Runner, delegate
+from veriphix.delegate import Runnable, Runner, delegate
 from veriphix.malicious_noise_model import MaliciousNoiseModel
-from veriphix.measure import DelegateMeasureMethod
+from veriphix.measure import ComputationMeasurements, DelegateMeasureMethod, FixedMeasurements, MeasurementPlan
 from veriphix.prepare import DelegatePrepareMethod
 from veriphix.protocol import Round
 from veriphix.protocol import VerificationProtocol as VerificationProtocolV2
@@ -30,7 +30,7 @@ from veriphix.protocols import FK12, VerificationProtocol
 from veriphix.secrets import SecretFlags
 from veriphix.secrets import Secrets as SecretsV2
 from veriphix.strategies import get_graph_clifford_structure
-from veriphix.tasks import Task
+from veriphix.tasks import ProtocolOutcome
 from veriphix.verifying import ComputationRun, ResultAnalysis, Run, RunResult, TrappifiedSchemeParameters
 
 if TYPE_CHECKING:
@@ -52,9 +52,8 @@ if TYPE_CHECKING:
     type MeasuredNode = int
     type OutputNode = int
     type Domain = frozenset[MeasuredNode]
-    import numpy.typing as npt
-
     from veriphix.strategies import Test
+    from veriphix.tasks import Row
 
 
 @dataclass
@@ -410,14 +409,6 @@ class TestMeasureMethod(BlindMeasureMethod):
 
         return Measurement.XY(angle)
 
-type BlindState = Statevector
-
-@dataclass(frozen=True)
-class Runnable:
-    public: Pattern
-    measure_method: DelegateMeasureMethod
-    prepare_method: DelegatePrepareMethod
-
 
 type TestOr[_R] = _R | tuple[_R, Test]
 
@@ -431,32 +422,24 @@ class ClientV2:
         self,
         clean_pattern: CleanPattern,
         states_mapping: Mapping[Node, State],
-        m_cmd_mapping: dict[Node, Command.M] | None,
+        plan: MeasurementPlan,
         rng: Generator | None = None,
         *,
         stacklevel: int = 1,
     ) -> Runnable:
-        # [MUN] We are standardizing every time we generate a run, we should store the open graph in clean_pattern
+        # We are standardizing every time we generate a run, we should store the open graph in clean_pattern
         secrets = SecretsV2.sample(
             clean_pattern.public.to_opengraph(), self.secret_flags, rng=rng, stacklevel=stacklevel + 1
         )
 
-        # [MUN] The two commented lines below are pseudocode from meeting with Sami:
-        # #decoding_keys = Blindness.propagate(secrets.a, secrets.r, public.graph) # -> r'(i) = r(i) ^ a_N(i)
-        # #measure_method = MeasureMethod(private, secrets.a, secrets.theta, decoding_keys)
-        # I believe that "Blindness.propagate" is currently done by DelegateMeasureMethod.store_measurement_outcome.
-        # Eventually, we'll refactor that, so that all the r' keys are precomputed and passed to DelegateMeasureMethod
-
-        # if m_cmd_mapping is None, we have a Test round, otherwise it is a computation round
-        measure_method = DelegateMeasureMethod(secrets, m_cmd_mapping)
+        measure_method = DelegateMeasureMethod(secrets, plan)
 
         # states_mapping maps a blinded state to ALL nodes, inputs and ancillas
         preparation_bank = self.blind_states(secrets, states_mapping)
         prepare_method = DelegatePrepareMethod(preparation_bank)
 
         # At this stage, input nodes have not been addded the backend, but the prepare method has the capability to do so.
-        # This is the responsability of the method who runs the protocol
-
+        # This is the responsability of the function who runs the protocol
         return Runnable(clean_pattern.public, measure_method, prepare_method)
 
     def stream_runs(
@@ -471,6 +454,8 @@ class ClientV2:
         # Add support for input_state = None
 
         computation_states_mapping = ClientV2.generate_computation_states(clean_pattern.public, input_state)
+        computation_plan = ComputationMeasurements(clean_pattern.private.measurements)
+        test_plan = FixedMeasurements()  # Traps are checked in the X basis
         nodes = clean_pattern.public.nodes()
         sampler = protocol.strategy.build_sampler()
 
@@ -478,17 +463,15 @@ class ClientV2:
             match r:
                 case Round.Computation:
                     yield self.build_runnable(
-                        clean_pattern,
-                        computation_states_mapping,
-                        clean_pattern.private.measurements,
-                        rng,
-                        stacklevel=stacklevel + 1,
+                        clean_pattern, computation_states_mapping, computation_plan, rng, stacklevel=stacklevel + 1
                     )
                 case Round.Test:
                     test = sampler.sample_test(rng, stacklevel=stacklevel + 1)
                     test_states_mapping = ClientV2.generate_test_states(nodes, test.stabilizer)  # Unblinded states
                     yield (
-                        self.build_runnable(clean_pattern, test_states_mapping, None, rng, stacklevel=stacklevel + 1),
+                        self.build_runnable(
+                            clean_pattern, test_states_mapping, test_plan, rng, stacklevel=stacklevel + 1
+                        ),
                         test,
                     )
                 case _:
@@ -565,60 +548,6 @@ class ClientV2:
         return {
             node: Statevector(secrets.blind_qubit(node=node, state=state)) for node, state in states_mapping.items()
         }
-
-
-type Row = int
-type Col = int
-from veriphix.strategies import Trap
-
-_T = TypeVar("_T", bound=np.generic)
-_R = TypeVar("_R", bound=np.generic)
-
-
-@dataclass(frozen=True)
-class ProtocolOutcome:
-    outcome_table: npt.NDArray[np.bool]
-    test_rows: dict[Row, Test]
-    node_col_mapping: dict[Node, Col]
-    output_nodes: set[Node]
-
-    def get_aggregated_computation_result(self, task: Task[_T, _R]) -> _R:
-        """Form of _T depends on the task. For BQP it should be a bool, whereas for OE a float."""
-        computation_results = self.get_all_computation_results(task)
-        return task.aggregator(computation_results)
-
-    def get_all_computation_results(self, task: Task[_T, _R]) -> npt.NDArray[_T]:
-        row_idx = [row for row in range(len(self.outcome_table)) if row not in self.test_rows]
-        output_outcomes = self.outcome_table[row_idx, list(self.output_nodes)]
-        return task.analyzer(output_outcomes)
-
-    def get_test_results(self) -> dict[Row, tuple[Test, bool]]:
-
-        trap_results = self.get_trap_results()
-        results: dict[Row, tuple[Test, bool]] = {}
-
-        for row, (test, trap_result) in trap_results.items():
-            results[row] = test, any(trap_result.values())
-
-        return results
-
-    def get_trap_results(self) -> dict[Row, tuple[Test, dict[Trap, bool]]]:
-        results: dict[Row, tuple[Test, dict[Trap, bool]]] = {}
-        for row, test in self.test_rows.items():
-            trap_result: dict[Trap, bool] = {}
-            for trap in test.traps:
-                trap_idx = [self.node_col_mapping[node] for node in trap]
-                outcomes = self.outcome_table[row, trap_idx]
-                trap_outcome = np.sum(outcomes) % 2 ^ (test.stabilizer.sign == -1)
-                trap_result[trap] = bool(trap_outcome)
-            results[row] = test, trap_result
-
-        return results
-
-    def decide_verification(self, threshold: float) -> bool:
-        """Return Yes if # failed rounds < threshold, else No."""
-        test_results = self.get_test_results()
-        return bool(np.mean([val for _, val in test_results.values()]) < threshold)
 
 
 @dataclass

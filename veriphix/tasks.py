@@ -5,24 +5,25 @@ The currently handled tasks are BQP (rVBQC) and Observable Estimation (without P
 """
 
 from abc import ABC, abstractmethod
-from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, override
+from typing import TypeVar, override
 
 import numpy as np
 import numpy.typing as npt
 
-if TYPE_CHECKING:
-    from stim import PauliString
+from veriphix.strategies import Test, Trap
 
-# python 3.12+ syntax
-# TODO update depending on the rest of the library, or mapping if we want nodes or done before.
-# eg which : are these numbered by graph nodes or circuit outputs?
-type Bitstring = Sequence[bool]
-# for nows
-type Observable = PauliString
+type Node = int
 
-# TODO if some of the methods turn out to be static over all instances, implement the change.
+from stim import PauliString
+
+type Observable = PauliString  # placeholder
+type Row = int
+type Col = int
+
+
+_T = TypeVar("_T", bound=np.generic)
+_R = TypeVar("_R", bound=np.generic)
 
 
 @dataclass
@@ -130,3 +131,49 @@ class ObservableEstimation(Task[np.int_, np.float64]):
             Sequence of all computation outcomes (eigenvalues), follows the ordering of the computation rounds, length is number of computation rounds.
         """
         return np.mean(comp_results)
+
+
+@dataclass(frozen=True)
+class ProtocolOutcome:
+    outcome_table: npt.NDArray[np.bool]
+    test_rows: dict[Row, Test]
+    node_col_mapping: dict[Node, Col]
+    output_nodes: set[Node]
+
+    def get_aggregated_computation_result(self, task: Task[_T, _R]) -> _R:
+        """Form of _T depends on the task. For BQP it should be a bool, whereas for OE a float."""
+        computation_results = self.get_all_computation_results(task)
+        return task.aggregator(computation_results)
+
+    def get_all_computation_results(self, task: Task[_T, _R]) -> npt.NDArray[_T]:
+        row_idx = [row for row in range(len(self.outcome_table)) if row not in self.test_rows]
+        output_outcomes = self.outcome_table[row_idx, list(self.output_nodes)]
+        return task.analyzer(output_outcomes)
+
+    def get_test_results(self) -> dict[Row, tuple[Test, bool]]:
+
+        trap_results = self.get_trap_results()
+        results: dict[Row, tuple[Test, bool]] = {}
+
+        for row, (test, trap_result) in trap_results.items():
+            results[row] = test, any(trap_result.values())
+
+        return results
+
+    def get_trap_results(self) -> dict[Row, tuple[Test, dict[Trap, bool]]]:
+        results: dict[Row, tuple[Test, dict[Trap, bool]]] = {}
+        for row, test in self.test_rows.items():
+            trap_result: dict[Trap, bool] = {}
+            for trap in test.traps:
+                trap_idx = [self.node_col_mapping[node] for node in trap]
+                outcomes = self.outcome_table[row, trap_idx]
+                trap_outcome = np.sum(outcomes) % 2 ^ (test.stabilizer.sign == -1)
+                trap_result[trap] = bool(trap_outcome)
+            results[row] = test, trap_result
+
+        return results
+
+    def decide_verification(self, threshold: float) -> bool:
+        """Return Yes if # failed rounds < threshold, else No."""
+        test_results = self.get_test_results()
+        return bool(np.mean([val for _, val in test_results.values()]) < threshold)

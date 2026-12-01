@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import dataclasses
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -11,44 +12,106 @@ from graphix.simulator import MeasureMethod
 from typing_extensions import override
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from graphix.command import BaseM, Command
     from graphix.measurements import Outcome
 
-    from veriphix.client import Node
+    from veriphix.client import MeasuredNode, Node
     from veriphix.secrets import Secrets
+
+
+class MeasurementPlan(ABC):
+    """A description of the unblinded measurements of a given round.
+
+    Blinding is performed by the MeasureMethod.
+    """
+
+    @abstractmethod
+    def measurement(self, node: MeasuredNode, results: Mapping[Node, Outcome]) -> Measurement:
+        """Return the unblinded measurement of ``node``.
+
+        Parameters
+        ----------
+        node : MeasuredNode
+            The node about to be measured.
+        results : Mapping[Node, Outcome]
+            The decoded outcomes of the nodes measured so far.
+
+        Returns
+        -------
+        Measurement
+            The measurement to perform on ``node``, before blinding.
+        """
+
+
+@dataclass(frozen=True)
+class ComputationMeasurements(MeasurementPlan):
+    """Measurements of a computation round: the pattern's measurements, adapted to past outcomes.
+
+    Attributes
+    ----------
+    m_cmds : Mapping[MeasuredNode, Command.M]
+        The measurement commands of the private pattern.
+    """
+
+    m_cmds: Mapping[MeasuredNode, Command.M]
+
+    @override
+    def measurement(self, node: MeasuredNode, results: Mapping[Node, Outcome]) -> Measurement:
+        m_cmd = self.m_cmds[node]
+        measurement = m_cmd.measurement
+        if sum(results[j] for j in m_cmd.s_domain) % 2:
+            measurement = measurement.clifford(Clifford.X)
+        if sum(results[j] for j in m_cmd.t_domain) % 2:
+            measurement = measurement.clifford(Clifford.Z)
+        return measurement
+
+
+@dataclass(frozen=True)
+class FixedMeasurements(MeasurementPlan):
+    """Measure every node with the same measurement, regardless of past outcomes.
+
+    Attributes
+    ----------
+    fixed : Measurement
+        The measurement applied to every node. Test rounds use the default
+        ``X`` measurement, the basis in which traps are checked.
+    """
+
+    fixed: Measurement = Measurement.X
+
+    @override
+    def measurement(self, node: MeasuredNode, results: Mapping[Node, Outcome]) -> Measurement:
+        return self.fixed
 
 
 @dataclass
 class DelegateMeasureMethod(MeasureMethod):
+    """Blind the measurements of a :class:`MeasurementPlan` and decode the Server's outcomes.
+
+    Attributes
+    ----------
+    secrets : Secrets
+        The blinding secrets of the run.
+    plan : MeasurementPlan
+        The unblinded measurements of the round.
+    results : dict[Node, Outcome]
+        The decoded outcomes, filled in as the run proceeds.
+    """
+
     secrets: Secrets
-    m_cmd_mapping: dict[Node, Command.M] | None
-    results: dict[int, Outcome] = dataclasses.field(default_factory=dict)
+    plan: MeasurementPlan
+    results: dict[Node, Outcome] = dataclasses.field(default_factory=dict)
 
     @override
     def describe_measurement(self, cmd: BaseM) -> BlochMeasurement:
-        secret_angle = self.secrets.theta[cmd.node]
-        if self.m_cmd_mapping is not None:  # Computation round
-            m_cmd = self.m_cmd_mapping[cmd.node]
-
-            # Extract signals and compute the angle for the computation
-            s_signal = sum(self.results[j] for j in m_cmd.s_domain) % 2
-            t_signal = sum(self.results[j] for j in m_cmd.t_domain) % 2
-            measurement = m_cmd.measurement
-            if s_signal:
-                measurement = measurement.clifford(Clifford.X)
-            if t_signal:
-                measurement = measurement.clifford(Clifford.Z)
-
-            bloch = measurement.to_bloch()
-            # Compensate the blinding inside the measurement angle: the `a` encryption
-            # flips the angle sign (it commutes the X Pauli through the measurement)
-            # and the `theta` encryption is added back via `secret_angle`.
-
-            phase = Sign.minus_if(cmd.node in self.secrets.a)
-            angle = phase * bloch.angle + secret_angle
-            return BlochMeasurement(angle, bloch.plane)
-
-        return Measurement.XY(secret_angle)  # Test round
+        bloch = self.plan.measurement(cmd.node, self.results).to_bloch()
+        # Compensate the blinding inside the measurement angle: the `a` encryption
+        # flips the angle sign (it commutes the X Pauli through the measurement)
+        # and the `theta` encryption is added back.
+        phase = Sign.minus_if(cmd.node in self.secrets.a)
+        return BlochMeasurement(phase * bloch.angle + self.secrets.theta[cmd.node], bloch.plane)
 
     @override
     def measurement_outcome(self, node: int) -> Outcome:
