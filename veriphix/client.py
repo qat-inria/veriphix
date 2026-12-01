@@ -6,7 +6,7 @@ from math import ceil
 from typing import TYPE_CHECKING, assert_never, cast
 
 import numpy as np
-from graphix import Plane
+from graphix import OpenGraph, Plane
 from graphix.clifford import Clifford
 from graphix.command import BaseCommand, BaseM, BaseN, Command, CommandKind
 from graphix.fundamentals import IXYZ_VALUES
@@ -432,7 +432,7 @@ class ClientV2:
     ) -> Runnable:
         # We are standardizing every time we generate a run, we should store the open graph in clean_pattern
         secrets = SecretsV2.sample(
-            clean_pattern.public.to_opengraph(), self.secret_flags, rng=rng, stacklevel=stacklevel + 1
+            clean_pattern.private.open_graph, self.secret_flags, rng=rng, stacklevel=stacklevel + 1
         )
 
         measure_method = DelegateMeasureMethod(secrets, plan)
@@ -552,6 +552,7 @@ class PrivateData:
     measurements: dict[MeasuredNode, Command.M]
     x_byproducts: dict[OutputNode, Domain]
     z_byproducts: dict[OutputNode, Domain]
+    open_graph: OpenGraph[Measurement]
 
 
 @dataclass
@@ -582,8 +583,6 @@ class CleanPattern:
         x_byproducts = {}
         z_byproducts = {}
 
-
-
         # [MUN]: This function only preserves the semantics of the pattern if the input pattern is standardized
         # because intermediate X,Z corrections are not propagated
 
@@ -606,6 +605,6 @@ class CleanPattern:
                     public.add(cmd)
 
         public.reorder_output_nodes(pattern.output_nodes)
-        private = PrivateData(measurements, x_byproducts, z_byproducts)
+        private = PrivateData(measurements, x_byproducts, z_byproducts, pattern.to_opengraph())
 
         return CleanPattern(public, private)
