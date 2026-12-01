@@ -14,9 +14,7 @@ from stim import PauliString
 from typing_extensions import override
 
 from veriphix.blinding import Secrets
-from veriphix.secrets import Secrets as SecretsV2
-from veriphix.secrets import SecretFlags
-from veriphix.client import CleanPattern, Client, ClientMeasureMethod, ClientV2
+from veriphix.client import CleanPattern, Client, ClientMeasureMethod
 from veriphix.verifying import ComputationRun
 
 

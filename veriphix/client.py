@@ -27,7 +27,6 @@ from veriphix.blind import (
     SecretFlags,
 )
 from veriphix.blind import Secrets as SecretsV2
-from veriphix.blind.measure import MeasurementPlan
 from veriphix.blinding import SecretDatas, Secrets
 from veriphix.delegate import Runnable, Runner, delegate
 from veriphix.malicious_noise_model import MaliciousNoiseModel
@@ -50,6 +49,8 @@ if TYPE_CHECKING:
     from graphix.states import PlanarState
     from numpy.random import Generator
     from stim import PauliString
+
+    from veriphix.blind.measure import MeasurementPlan
 
     _StateT = TypeVar("_StateT")
     type Node = int
@@ -491,18 +492,9 @@ class ClientV2:
     ) -> ProtocolOutcome:
 
         clean_pattern = CleanPattern.from_pattern(pattern)
-
-        # Here we need to add M commands on the outputs, and store which were the output nodes
-
         run_stream = self.stream_runs(clean_pattern, input_state, protocol, rng, stacklevel=stacklevel + 1)
         results_stream = delegate(run_stream, runner)  # This is a lazy iterator Iterator[TestOr[RunResult]]
 
-        # outcome_table: npt.NDArray[np.bool]
-        # test_rows: dict[Row, Test]
-        # node_col_mapping: dict[Node, Col]
-        # output_nodes: set[Node] #
-        #
-        #
         sorted_nodes = sorted(pattern.nodes())  # all nodes are measured
         test_rows: dict[Row, Test] = {}
 
@@ -523,7 +515,7 @@ class ClientV2:
         outcome_table = np.array(outcome_table).astype(np.bool)
         node_col_mapping = {node: idx for idx, node in enumerate(sorted_nodes)}
 
-        return ProtocolOutcome(outcome_table, test_rows, node_col_mapping, output_nodes)
+        return ProtocolOutcome(outcome_table, test_rows, node_col_mapping)
 
     @staticmethod
     def generate_computation_states(public: Pattern, input_state: Sequence[PlanarState]) -> dict[Node, PlanarState]:

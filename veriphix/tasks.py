@@ -6,7 +6,7 @@ The currently handled tasks are BQP (rVBQC) and Observable Estimation (without P
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import TypeVar, assert_never, override
+from typing import assert_never, override
 
 import numpy as np
 import numpy.typing as npt
@@ -23,8 +23,15 @@ type Row = int
 type Col = int
 
 
-_T = TypeVar("_T", bound=np.generic)
-_R = TypeVar("_R", bound=np.generic)
+@dataclass(frozen=True)
+class ProtocolOutcome:
+    outcome_table: npt.NDArray[np.bool]
+    test_rows: dict[Row, Test]
+    node_col_mapping: dict[Node, Col]
+
+    @property
+    def nrows(self) -> int:
+        return len(self.outcome_table)
 
 
 class Task[_T: np.generic, _R: np.generic](ABC):  # noqa: UP049
@@ -43,14 +50,54 @@ class Task[_T: np.generic, _R: np.generic](ABC):  # noqa: UP049
     output_nodes: list[int]
 
     @abstractmethod
-    def analyzer(self, bs: npt.NDArray[np.bool]) -> npt.NDArray[_T]:
+    def analyze(self, bs: npt.NDArray[np.bool]) -> npt.NDArray[_T]:
         """Analyze each computation round"""
         ...
 
     @abstractmethod
-    def aggregator(self, comp_results: npt.NDArray[_T]) -> _R:
+    def aggregate(self, comp_results: npt.NDArray[_T]) -> _R:
         """Aggregate results of all computation rounds"""
         ...
+
+    def decide(self, delegation_outcome: ProtocolOutcome, threshold: float) -> bool:
+        """Return Yes if # failed rounds < threshold, else No."""
+        test_results = self.extract_test_results(delegation_outcome)
+        return bool(np.mean([val for _, val in test_results.values()]) < threshold)
+
+    def aggregate_computation_results(self, delegation_outcome: ProtocolOutcome) -> _R:
+        """Form of _T depends on the task. For BQP it should be a bool, whereas for OE a float."""
+        computation_results = self.extract_computation_results(delegation_outcome)
+        return self.aggregate(computation_results)
+
+    def extract_computation_results(self, delegation_outcome: ProtocolOutcome) -> npt.NDArray[_T]:
+        nrows = delegation_outcome.nrows
+        row_idx = [row for row in range(nrows) if row not in delegation_outcome.test_rows]
+        col_idx = [delegation_outcome.node_col_mapping[node] for node in self.output_nodes]
+        output_outcomes = delegation_outcome.outcome_table[row_idx, col_idx]
+        return self.analyze(output_outcomes)
+
+    def extract_trap_results(self, delegation_outcome: ProtocolOutcome) -> dict[Row, tuple[Test, dict[Trap, bool]]]:
+        results: dict[Row, tuple[Test, dict[Trap, bool]]] = {}
+
+        for row, test in delegation_outcome.test_rows.items():
+            trap_result: dict[Trap, bool] = {}
+            for trap in test.traps:
+                trap_idx = [delegation_outcome.node_col_mapping[node] for node in trap]
+                outcomes = delegation_outcome.outcome_table[row, trap_idx]
+                trap_outcome = np.sum(outcomes) % 2 ^ (test.stabilizer.sign == -1)
+                trap_result[trap] = bool(trap_outcome)
+            results[row] = test, trap_result
+
+        return results
+
+    def extract_test_results(self, delegation_outcome: ProtocolOutcome) -> dict[Row, tuple[Test, bool]]:
+        results: dict[Row, tuple[Test, bool]] = {}
+
+        trap_results = self.extract_trap_results(delegation_outcome)
+        for row, (test, trap_result) in trap_results.items():
+            results[row] = test, any(trap_result.values())
+
+        return results
 
 
 class BQPComp(Task[np.bool, np.bool]):
@@ -68,7 +115,7 @@ class BQPComp(Task[np.bool, np.bool]):
         )  # Measure everything on +X
 
     @override
-    def analyzer(self, bs: npt.NDArray[np.bool]) -> npt.NDArray[np.bool]:
+    def analyze(self, bs: npt.NDArray[np.bool]) -> npt.NDArray[np.bool]:
         """Return the target bit of a given Bitstring.
 
         Parameters
@@ -84,7 +131,7 @@ class BQPComp(Task[np.bool, np.bool]):
         return bs[:, self.index]
 
     @override
-    def aggregator(self, comp_results: npt.NDArray[np.bool]) -> np.bool:
+    def aggregate(self, comp_results: npt.NDArray[np.bool]) -> np.bool:
         """Return the majority vote of all computation outcomes.
 
         Parameters
@@ -102,7 +149,7 @@ class BQPComp(Task[np.bool, np.bool]):
 
 class ObservableEstimation(Task[np.int_, np.float64]):
     observable: Observable
-    eps: float
+    eps: float  # Currently not used
 
     def __init__(self, pattern: Pattern, observable: Observable, eps: float) -> None:
         self.observable = observable
@@ -110,7 +157,7 @@ class ObservableEstimation(Task[np.int_, np.float64]):
         self.pattern, self.output_nodes = preprocess_pattern(pattern, observable)
 
     @override
-    def analyzer(self, bs: npt.NDArray[np.bool]) -> npt.NDArray[np.int_]:
+    def analyze(self, bs: npt.NDArray[np.bool]) -> npt.NDArray[np.int_]:
         """Return the outcome (NOT the eigenvalue) of the observable given a Bitstring.
         The outcome is defined as the XOR of individual measuremeznts.
 
@@ -127,7 +174,7 @@ class ObservableEstimation(Task[np.int_, np.float64]):
         return -2 * (np.sum(bs, axis=1) % 2) + 1
 
     @override
-    def aggregator(self, comp_results: npt.NDArray[np.int_]) -> np.float64:
+    def aggregate(self, comp_results: npt.NDArray[np.int_]) -> np.float64:
         """Return the final estimator of the expectation value as the mean of all obtained eigenvalues.
 
         Parameters
@@ -136,52 +183,6 @@ class ObservableEstimation(Task[np.int_, np.float64]):
             Sequence of all computation outcomes (eigenvalues), follows the ordering of the computation rounds, length is number of computation rounds.
         """
         return np.mean(comp_results)
-
-
-@dataclass(frozen=True)
-class ProtocolOutcome:
-    outcome_table: npt.NDArray[np.bool]
-    test_rows: dict[Row, Test]
-    node_col_mapping: dict[Node, Col]
-    output_nodes: set[Node]
-
-    def get_aggregated_computation_result(self, task: Task[_T, _R]) -> _R:
-        """Form of _T depends on the task. For BQP it should be a bool, whereas for OE a float."""
-        computation_results = self.get_all_computation_results(task)
-        return task.aggregator(computation_results)
-
-    def get_all_computation_results(self, task: Task[_T, _R]) -> npt.NDArray[_T]:
-        row_idx = [row for row in range(len(self.outcome_table)) if row not in self.test_rows]
-        output_outcomes = self.outcome_table[row_idx, list(self.output_nodes)]
-        return task.analyzer(output_outcomes)
-
-    def get_test_results(self) -> dict[Row, tuple[Test, bool]]:
-
-        trap_results = self.get_trap_results()
-        results: dict[Row, tuple[Test, bool]] = {}
-
-        for row, (test, trap_result) in trap_results.items():
-            results[row] = test, any(trap_result.values())
-
-        return results
-
-    def get_trap_results(self) -> dict[Row, tuple[Test, dict[Trap, bool]]]:
-        results: dict[Row, tuple[Test, dict[Trap, bool]]] = {}
-        for row, test in self.test_rows.items():
-            trap_result: dict[Trap, bool] = {}
-            for trap in test.traps:
-                trap_idx = [self.node_col_mapping[node] for node in trap]
-                outcomes = self.outcome_table[row, trap_idx]
-                trap_outcome = np.sum(outcomes) % 2 ^ (test.stabilizer.sign == -1)
-                trap_result[trap] = bool(trap_outcome)
-            results[row] = test, trap_result
-
-        return results
-
-    def decide_verification(self, threshold: float) -> bool:
-        """Return Yes if # failed rounds < threshold, else No."""
-        test_results = self.get_test_results()
-        return bool(np.mean([val for _, val in test_results.values()]) < threshold)
 
 
 def preprocess_pattern(pattern: Pattern, observable: PauliString) -> tuple[Pattern, list[int]]:

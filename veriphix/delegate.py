@@ -37,25 +37,25 @@ class Runner[StateT]:
     rng: Generator | None = None
     stacklevel: int = 1
 
-    def run(self, run: Runnable) -> RunResult:
+    def run(self, runnable: Runnable) -> RunResult:
         server = self.server_factory()  # Every run we need a fresh backend
 
-        for input_node in run.public.input_nodes:
+        for input_node in runnable.public.input_nodes:
             # prepare_method.preparation_bank contains all blinded states (input and N commands)
             # It's a bit strange to access the blinded input states via the prepare method, since the blinding
             # happens is done by the client. I think the best would be to add a new field to Runnable containing the blinded input states (Client does the blinding, and input states are not in the preparation bank)
-            server.add_nodes(nodes=[input_node], data=run.prepare_method.preparation_bank[input_node])
+            server.add_nodes(nodes=[input_node], data=runnable.prepare_method.preparation_bank[input_node])
 
         sim = PatternSimulator(
             backend=server,
-            pattern=run.public,
-            prepare_method=run.prepare_method,
-            measure_method=run.measure_method,
+            pattern=runnable.public,
+            prepare_method=runnable.prepare_method,
+            measure_method=runnable.measure_method,
             noise_model=self.noise_model,
         )
         sim.run(input_state=None, rng=self.rng, stacklevel=self.stacklevel + 1)
 
-        return dict(run.measure_method.results)  # return fresh copy
+        return dict(runnable.measure_method.results)  # return fresh copy
 
 
 def delegate(run_stream: Iterator[TestOr[Runnable]], runner: Runner[StateT]) -> Iterator[TestOr[RunResult]]:

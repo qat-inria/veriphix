@@ -11,7 +11,7 @@ from graphix import Measurement, OpenGraph
 from graphix.fundamentals import ANGLE_PI, Plane
 from graphix.states import PlanarState
 
-from veriphix.secrets import SecretFlags, Secrets
+from veriphix.blind.secrets import SecretFlags, Secrets
 from numpy.random import PCG64, Generator
 
 if TYPE_CHECKING:
