@@ -6,46 +6,16 @@ The available tasks are BQP decision problems (rVBQC) and observable estimation
 """
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
 from typing import override
 
 import numpy as np
 import numpy.typing as npt
 from graphix import Command, Pattern, PauliMeasurement
-
-from veriphix.verify.strategy import Test
-
-type Node = int
-
 from stim import PauliString
 
+from veriphix.verify.protocol import ProtocolOutcome
+
 type Observable = PauliString  # placeholder
-type Row = int
-type Col = int
-
-
-@dataclass(frozen=True)
-class ProtocolOutcome:
-    """Decoded outcomes of all rounds of a protocol.
-
-    Attributes
-    ----------
-    outcome_table : npt.NDArray[np.bool]
-        Outcomes with one row per round and one column per node.
-    test_rows : dict[Row, Test]
-        The test of each test round, indexed by row.
-    node_col_mapping : dict[Node, Col]
-        The column of each node in ``outcome_table``.
-    """
-
-    outcome_table: npt.NDArray[np.bool]
-    test_rows: dict[Row, Test]
-    node_col_mapping: dict[Node, Col]
-
-    @property
-    def nrows(self) -> int:
-        """Number of rounds."""
-        return len(self.outcome_table)
 
 
 class Task[_T: np.generic, _R: np.generic](ABC):  # noqa: UP049

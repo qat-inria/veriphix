@@ -29,7 +29,7 @@ from veriphix.delegate import (
 )
 from veriphix.secrets import SecretFlags
 from veriphix.secrets import Secrets as SecretsV2
-from veriphix.task import ProtocolOutcome
+from veriphix.verify.protocol import ProtocolOutcome
 from veriphix.verify.protocol import VerificationProtocol as VerificationProtocolV2
 from veriphix.verifying import ComputationRun
 

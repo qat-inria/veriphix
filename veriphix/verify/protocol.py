@@ -8,16 +8,18 @@ from typing import TYPE_CHECKING
 import numpy as np
 from graphix.rng import ensure_rng
 
-from veriphix.verify.strategy import FK12, Test, Trap
+from veriphix.verify.strategy import FK12, Node, Test, Trap
 
 if TYPE_CHECKING:
+    import numpy.typing as npt
     from numpy.random import Generator
 
-    from veriphix.task import ProtocolOutcome, Row
     from veriphix.verify.strategy import VerificationStrategy
 
 
 type TestOr[_R] = _R | tuple[_R, Test]
+type Row = int
+type Col = int
 
 
 class TestResult(IntEnum):
@@ -43,6 +45,30 @@ class Round(Enum):
 
     Computation = enum.auto()
     Test = enum.auto()
+
+
+@dataclass(frozen=True)
+class ProtocolOutcome:
+    """Decoded outcomes of all rounds of a protocol.
+
+    Attributes
+    ----------
+    outcome_table : npt.NDArray[np.bool]
+        Outcomes with one row per round and one column per node.
+    test_rows : dict[Row, Test]
+        The test of each test round, indexed by row.
+    node_col_mapping : dict[Node, Col]
+        The column of each node in ``outcome_table``.
+    """
+
+    outcome_table: npt.NDArray[np.bool]
+    test_rows: dict[Row, Test]
+    node_col_mapping: dict[Node, Col]
+
+    @property
+    def nrows(self) -> int:
+        """Number of rounds."""
+        return len(self.outcome_table)
 
 
 @dataclass(frozen=True)

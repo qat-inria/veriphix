@@ -4,9 +4,8 @@ import networkx as nx
 import numpy as np
 import pytest
 
-from veriphix.task import ProtocolOutcome
+from veriphix.verify.protocol import ProtocolOutcome, VerificationProtocol
 from veriphix.verify.protocol import TestResult as Result
-from veriphix.verify.protocol import VerificationProtocol
 from veriphix.verify.strategy import Test as StrategyTest
 
 
