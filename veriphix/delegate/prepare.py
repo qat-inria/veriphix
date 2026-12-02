@@ -15,8 +15,9 @@ if TYPE_CHECKING:
     from graphix.sim.statevec import Statevector
     from numpy.random import Generator
 
+    from veriphix.nodes import Node
+
     _StateT = TypeVar("_StateT")
-    type Node = int
 
 
 @dataclass

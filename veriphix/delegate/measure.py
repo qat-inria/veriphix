@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from graphix.command import BaseM, Command
     from graphix.measurements import Outcome
 
-    from veriphix.client import MeasuredNode, Node
+    from veriphix.nodes import MeasuredNode, Node
     from veriphix.secrets import Secrets
 
 

@@ -51,17 +51,12 @@ if TYPE_CHECKING:
     from numpy.random import Generator
     from stim import PauliString
 
-    from veriphix.delegate.delegate import TestOr
     from veriphix.delegate.measure import MeasurementPlan
+    from veriphix.nodes import Domain, MeasuredNode, Node, OutputNode
+    from veriphix.verify.protocol import Row, TestOr
+    from veriphix.verify.strategy import Test
 
     _StateT = TypeVar("_StateT")
-    type Node = int
-    type InputNode = int
-    type MeasuredNode = int
-    type OutputNode = int
-    type Domain = frozenset[MeasuredNode]
-    from veriphix.verify.protocol import Row
-    from veriphix.verify.strategy import Test
 
 
 @dataclass

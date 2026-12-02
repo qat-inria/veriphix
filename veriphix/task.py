@@ -5,17 +5,20 @@ The available tasks are BQP decision problems (rVBQC) and observable estimation
 (without error mitigation).
 """
 
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
-from typing import override
+from typing import TYPE_CHECKING, override
 
 import numpy as np
 import numpy.typing as npt
 from graphix import Command, Pattern, PauliMeasurement
 from stim import PauliString
 
-from veriphix.verify.protocol import ProtocolOutcome
+if TYPE_CHECKING:
+    from veriphix.verify.protocol import ProtocolOutcome
 
-type Observable = PauliString  # placeholder
+    type Observable = PauliString  # placeholder
 
 
 class Task[_T: np.generic, _R: np.generic](ABC):  # noqa: UP049

@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from graphix.states import PlanarState
     from numpy.random import Generator
 
-    from veriphix.client import InputNode, MeasuredNode, Node
+    from veriphix.nodes import InputNode, MeasuredNode, Node
 
 
 @dataclass(frozen=True)

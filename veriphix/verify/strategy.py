@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections import deque
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cached_property, reduce
 from operator import mul
@@ -14,18 +13,22 @@ from graphix.fundamentals import Axis
 from graphix.rng import ensure_rng
 from stim import PauliString, Tableau
 
-type Trap = frozenset[int]
-type Node = int
-type Graph = nx.Graph[int]
-
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
+    from collections.abc import Callable, Iterable, Sequence
     from collections.abc import Set as AbstractSet
     from typing import Literal, TypeVar
 
     from numpy.random import Generator
 
+    from veriphix.nodes import Node
+
     _T = TypeVar("_T")
+    type Trap = frozenset[Node]
+    type Graph = nx.Graph[Node]
+    type OddPairGeneratorFn = Callable[
+        [Graph, dict[Node, GraphStabilizer], GraphStabilizer],
+        list[GraphStabilizer],
+    ]
 
 
 @dataclass(frozen=True)
@@ -426,12 +429,6 @@ def odd_pair_generators_bfs(
                     odd_source[w] = odd_source[u]
 
     return generators
-
-
-type OddPairGeneratorFn = Callable[
-    [Graph, dict[int, GraphStabilizer], GraphStabilizer],
-    list[GraphStabilizer],
-]
 
 
 class VerificationStrategy(ABC):

@@ -8,18 +8,18 @@ from typing import TYPE_CHECKING
 import numpy as np
 from graphix.rng import ensure_rng
 
-from veriphix.verify.strategy import FK12, Node, Test, Trap
+from veriphix.verify.strategy import FK12
 
 if TYPE_CHECKING:
     import numpy.typing as npt
     from numpy.random import Generator
 
-    from veriphix.verify.strategy import VerificationStrategy
+    from veriphix.nodes import Node
+    from veriphix.verify.strategy import Test, Trap, VerificationStrategy
 
-
-type TestOr[_R] = _R | tuple[_R, Test]
-type Row = int
-type Col = int
+    type TestOr[_R] = _R | tuple[_R, Test]
+    type Row = int
+    type Col = int
 
 
 class TestResult(IntEnum):
