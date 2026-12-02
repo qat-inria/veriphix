@@ -1,3 +1,5 @@
+"""Delegation of blinded runs from the Client to the Server."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -25,6 +27,18 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class Runnable:
+    """A blinded run, ready to be delegated to the Server.
+
+    Attributes
+    ----------
+    public : Pattern
+        The public pattern executed by the Server.
+    measure_method : DelegateMeasureMethod
+        The Client's measure method of the run.
+    prepare_method : DelegatePrepareMethod
+        The Client's prepare method of the run.
+    """
+
     public: Pattern
     measure_method: DelegateMeasureMethod
     prepare_method: DelegatePrepareMethod
@@ -32,6 +46,20 @@ class Runnable:
 
 @dataclass
 class Runner[StateT]:
+    """Executes runnables on the Server.
+
+    Attributes
+    ----------
+    server_factory : Callable[[], Backend[StateT]]
+        Builds the Server's backend. A fresh backend is built for every run.
+    noise_model : NoiseModel, optional
+        Noise model of the simulation.
+    rng : Generator, optional
+        Random number generator of the simulation.
+    stacklevel : int, optional
+        Stack level for the warning emitted when ``rng`` is ``None``.
+    """
+
     server_factory: Callable[[], Backend[StateT]]
     noise_model: NoiseModel | None = None
     rng: Generator | None = None
@@ -39,6 +67,21 @@ class Runner[StateT]:
     _server: Backend[StateT] | None = None  # For testing only
 
     def run(self, runnable: Runnable) -> RunResult:
+        """Execute a runnable on a fresh backend.
+
+        Input nodes are initialized in their states from the preparation bank
+        before the public pattern is simulated.
+
+        Parameters
+        ----------
+        runnable : Runnable
+            The run to execute.
+
+        Returns
+        -------
+        RunResult
+            A copy of the decoded outcomes of the measured nodes.
+        """
         self._server = self.server_factory()  # Every run we need a fresh backend
 
         for input_node in runnable.public.input_nodes:
@@ -60,6 +103,20 @@ class Runner[StateT]:
 
 
 def delegate(run_stream: Iterator[TestOr[Runnable]], runner: Runner[StateT]) -> Iterator[TestOr[RunResult]]:
+    """Execute a stream of runnables lazily.
+
+    Parameters
+    ----------
+    run_stream : Iterator[TestOr[Runnable]]
+        The runs to execute. Test runs are paired with their :class:`Test`.
+    runner : Runner
+        The runner executing each run.
+
+    Yields
+    ------
+    TestOr[RunResult]
+        The result of each run, paired with its :class:`Test` for test runs.
+    """
     for item in run_stream:
         match item:
             case Runnable():

@@ -20,7 +20,14 @@ from veriphix.client import CleanPattern, Client, ClientMeasureMethod, ClientV2,
 from veriphix.verifying import ComputationRun
 
 
-from veriphix.delegate import Runner, ComputationMeasurements, DelegatePrepareMethod, DelegateMeasureMethod, delegate, Runnable
+from veriphix.delegate import (
+    Runner,
+    ComputationMeasurements,
+    DelegatePrepareMethod,
+    DelegateMeasureMethod,
+    delegate,
+    Runnable,
+)
 from graphix.sim.base_backend import Backend
 
 from collections.abc import Sequence
@@ -33,12 +40,13 @@ from veriphix.secrets import SecretFlags
 from numpy.random import PCG64
 
 
-
 from .test_secrets import ALL_FLAGS
 
 
 from typing import TypeVar
+
 StateT = TypeVar("StateT")
+
 
 def test_clean_pattern(fx_rng: Generator) -> None:
     """
@@ -71,7 +79,9 @@ def test_clean_pattern(fx_rng: Generator) -> None:
             assert clean_pattern.private.z_byproducts[cmd.node] == cmd.domain
 
 
-def decode_output(node: int, results: dict[int, Outcome], private_data: PrivateData, secrets: SecretsV2) -> tuple[int, int]:
+def decode_output(
+    node: int, results: dict[int, Outcome], private_data: PrivateData, secrets: SecretsV2
+) -> tuple[int, int]:
     """Compute the ``(Z, X)`` byproduct corrections to apply on an output node.
 
     On top of the flow-induced byproduct (the sum over the ``z_domain`` /
@@ -83,12 +93,19 @@ def decode_output(node: int, results: dict[int, Outcome], private_data: PrivateD
     - the ``X`` correction absorbs the input node's own ``a`` encryption.
     """
     z_decoding = sum(results[z_dep] for z_dep in private_data.z_byproducts.get(node, set())) % 2
-    z_decoding ^= (node in secrets.decoding_r)
+    z_decoding ^= node in secrets.decoding_r
     x_decoding = sum(results[x_dep] for x_dep in private_data.x_byproducts.get(node, set())) % 2
-    x_decoding ^= (node in secrets.a)
+    x_decoding ^= node in secrets.a
     return z_decoding, x_decoding
 
-def decode_quantum_output(results: dict[int, Outcome], private_data: PrivateData, secrets: SecretsV2, output_nodes: Sequence[int], backend: Backend[StateT]) -> None:
+
+def decode_quantum_output(
+    results: dict[int, Outcome],
+    private_data: PrivateData,
+    secrets: SecretsV2,
+    output_nodes: Sequence[int],
+    backend: Backend[StateT],
+) -> None:
     for node in output_nodes:
         z_decoding, x_decoding = decode_output(node, results, private_data, secrets)
         if z_decoding:
@@ -101,6 +118,7 @@ def generate_pattern_rnd_circuit(nqubits: int, depth: int, rng: Generator) -> Pa
     circuit = rand_circuit(nqubits, depth, rng)
     return circuit.transpile().pattern
 
+
 def generate_pattern_og() -> Pattern:
     # Note: outputs are reversed!
     og = OpenGraph(graph=nx.path_graph(3), input_nodes=[], output_nodes=[2, 1], measurements={0: Measurement.X})
@@ -108,7 +126,10 @@ def generate_pattern_og() -> Pattern:
 
 
 type PatternGenerator = Callable[[Generator], Pattern]
-pattern_generators: list[PatternGenerator] = [lambda rng: generate_pattern_rnd_circuit(2, 1, rng), lambda rng: generate_pattern_og()]
+pattern_generators: list[PatternGenerator] = [
+    lambda rng: generate_pattern_rnd_circuit(2, 1, rng),
+    lambda rng: generate_pattern_og(),
+]
 
 
 class TestClientV2:
@@ -122,7 +143,9 @@ class TestClientV2:
     )
     @pytest.mark.parametrize("pattern_generator", pattern_generators)
     @pytest.mark.parametrize("jumps", range(1, 5))
-    def test_quantum_output(self, fx_bg: PCG64, flags: SecretFlags, pattern_generator: PatternGenerator, jumps: int) -> None:
+    def test_quantum_output(
+        self, fx_bg: PCG64, flags: SecretFlags, pattern_generator: PatternGenerator, jumps: int
+    ) -> None:
         """Test for equal output state when Client blinds the computation with only a secret ('r', 'a' or 'theta')."""
         rng = Generator(fx_bg.jumped(jumps))
         pattern = pattern_generator(rng)
@@ -144,7 +167,13 @@ class TestClientV2:
         assert runner._server is not None
         match run_result:
             case dict():
-                decode_quantum_output(run_result, clean_pattern.private, runnable.measure_method.secrets, pattern.output_nodes, runner._server)
+                decode_quantum_output(
+                    run_result,
+                    clean_pattern.private,
+                    runnable.measure_method.secrets,
+                    pattern.output_nodes,
+                    runner._server,
+                )
             case _:
                 pass
 
@@ -162,14 +191,12 @@ class TestClientV2:
         pattern.standardize()
         server_results: dict[int, Outcome] = {}
 
-
         class CacheMeasureMethod(DelegateMeasureMethod):
             @override
             def store_measurement_outcome(self, node: int, result: Outcome) -> None:
                 nonlocal server_results
                 server_results[node] = result
                 super().store_measurement_outcome(node, result)
-
 
         input_state = [BasicStates.PLUS] * nqubits
 
@@ -197,8 +224,6 @@ class TestClientV2:
                     assert outcome == (server_result + client_flip_value) % 2
             case _:
                 pass
-
-
 
 
 class TestClient:

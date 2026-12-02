@@ -12,6 +12,7 @@ NODE = 0
 ANGLE = 0.25
 THETA = 0.5
 
+
 def generate_secrets(a: bool, r: bool) -> Secrets:
     nodes = frozenset({NODE})
     return Secrets(

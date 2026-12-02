@@ -7,6 +7,7 @@ from graphix.states import BasicStates, PlanarState
 
 from veriphix.delegate import DelegatePrepareMethod
 
+
 class TestPrepare:
     @pytest.mark.parametrize("state", [BasicStates.ZERO, BasicStates.MINUS, BasicStates.PLUS_I])
     def test_prepare(self, state: PlanarState) -> None:
