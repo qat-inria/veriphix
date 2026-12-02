@@ -605,4 +605,5 @@ class CleanPattern:
                 case _:
                     public.add(cmd)
 
+        public.reorder_output_nodes(pattern.output_nodes)
         return CleanPattern(public, private)
