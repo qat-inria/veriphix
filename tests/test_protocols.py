@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 import json
+from multiprocessing import Value
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -34,48 +35,6 @@ from veriphix.tasks import BQPComp
 if TYPE_CHECKING:
     from numpy.random import Generator
     from veriphix.strategies import Graph
-
-
-class TestProtocols:
-    def test_create_test_run_manual_fail(self, fx_rng: Generator) -> None:
-        """testing not all qubits in the manual colouring"""
-
-        # generate random circuit
-        nqubits = 2
-        depth = 1
-        circuit = rand_circuit(nqubits, depth, fx_rng)
-        # transpile to pattern
-        pattern = circuit.transpile().pattern
-        pattern.standardize()
-
-        # initialise client
-        protocol = FK12(manual_colouring=({0}, set()))
-        client = Client(pattern=pattern, protocol=protocol, autogen=False, rng=fx_rng)
-        client.preprocess_pattern()
-        client.create_blind_patterns(rng=fx_rng)
-        with pytest.raises(ValueError):  # trivially duplicate a node
-            protocol.create_test_runs(client=client)
-
-    def test_create_test_run_manual_fail_improper(self, fx_rng: Generator) -> None:
-        """testing manual colouring not proper"""
-
-        # generate random circuit
-        nqubits = 2
-        depth = 1
-        circuit = rand_circuit(nqubits, depth, fx_rng)
-        # transpile to pattern
-        pattern = circuit.transpile().pattern
-        pattern.standardize()
-
-        nodes = pattern.nodes()
-
-        # initialise client
-        protocol = FK12(manual_colouring=(set(nodes), {next(iter(nodes))}))
-        client = Client(pattern=pattern, autogen=False, rng=fx_rng)
-        client.preprocess_pattern()
-        client.create_blind_patterns(rng=fx_rng)
-        with pytest.raises(ValueError):  # trivially duplicate a node
-            protocol.create_test_runs(client=client)
 
 
 class TestStrategies:
@@ -149,6 +108,24 @@ class TestStrategies:
 
         assert len(sampler.tests) != 0
         assert all(isinstance(test, Test) for test in sampler.tests)
+
+    def test_FK12_manual_fail(self, fx_rng: Generator) -> None:
+        nqubits = 2
+        depth = 1
+        circuit = rand_circuit(nqubits, depth, fx_rng)
+        pattern = circuit.transpile().pattern
+        graph = pattern.to_opengraph().graph
+        nodes = graph.nodes
+
+        # First coloring should fail it does not include all nodes in the graph
+        strategy1 = FK12V2(manual_coloring=[{0}, set()])
+        # Second coloring should fail as nodes belong to multiple colors
+        strategy2 = FK12V2(manual_coloring=[set(nodes), {next(iter(nodes))}])
+
+        for strat in (strategy1, strategy2):
+            with pytest.raises(ValueError):
+                _ = strat.build_sampler(graph)
+
 
     def test_dummyless(self, fx_rng: Generator) -> None:
         nqubits = 2
