@@ -30,7 +30,7 @@ class VerificationProtocol:
     strategy: VerificationStrategy
 
     def shuffle_rounds(self, rng: Generator | None, *, stacklevel: int = 1) -> list[Round]:
-        rng = ensure_rng(stacklevel=stacklevel + 1)
+        rng = ensure_rng(rng, stacklevel=stacklevel + 1)
         rounds = [Round.Computation] * self.n_comp + [Round.Test] * self.n_test
         rng.shuffle(rounds)
         return rounds
