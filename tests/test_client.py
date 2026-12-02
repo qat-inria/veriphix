@@ -19,21 +19,20 @@ from veriphix.client import CleanPattern, Client, ClientMeasureMethod, ClientV2,
 
 from veriphix.verifying import ComputationRun
 
-from veriphix.blind import SecretFlags
-from veriphix.delegate import Runner
+
+from veriphix.delegate import Runner, ComputationMeasurements, DelegatePrepareMethod, DelegateMeasureMethod, delegate, Runnable
 from graphix.sim.base_backend import Backend
 
 from collections.abc import Sequence
-from veriphix.blind.measure import ComputationMeasurements
-from veriphix.blind.prepare import DelegatePrepareMethod
-from veriphix.delegate import delegate, Runnable
+
 from collections.abc import Callable
 
 
-from veriphix.blind.secrets import Secrets as SecretsV2
+from veriphix.secrets import Secrets as SecretsV2
+from veriphix.secrets import SecretFlags
 from numpy.random import PCG64
 
-from veriphix.blind import DelegateMeasureMethod
+
 
 from .test_secrets import ALL_FLAGS
 

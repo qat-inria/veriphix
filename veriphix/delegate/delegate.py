@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from graphix.sim.base_backend import Backend
     from numpy.random import Generator
 
-    from veriphix.blind import DelegateMeasureMethod, DelegatePrepareMethod
+    from veriphix.delegate import DelegateMeasureMethod, DelegatePrepareMethod
     from veriphix.protocol import TestOr
 
     StateT = TypeVar("StateT")

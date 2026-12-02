@@ -7,7 +7,6 @@ The currently handled tasks are BQP (rVBQC) and Observable Estimation (without P
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import assert_never, override
-from enum import Enum, auto
 
 import numpy as np
 import numpy.typing as npt

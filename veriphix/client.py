@@ -3,7 +3,6 @@ from __future__ import annotations
 import dataclasses
 from dataclasses import dataclass
 from math import ceil
-from multiprocessing import Value
 from typing import TYPE_CHECKING, assert_never, cast
 
 import numpy as np
@@ -20,20 +19,22 @@ from graphix.simulator import MeasureMethod, PrepareMethod
 from graphix.states import BasicStates, State
 from typing_extensions import override
 
-from veriphix.blind import (
+from veriphix.blinding import SecretDatas, Secrets
+from veriphix.delegate import (
     ComputationMeasurements,
     DelegateMeasureMethod,
     DelegatePrepareMethod,
     FixedMeasurements,
-    SecretFlags,
+    Runnable,
+    Runner,
+    delegate,
 )
-from veriphix.blind import Secrets as SecretsV2
-from veriphix.blinding import SecretDatas, Secrets
-from veriphix.delegate import Runnable, Runner, delegate
 from veriphix.malicious_noise_model import MaliciousNoiseModel
 from veriphix.protocol import Round, TestOr
 from veriphix.protocol import VerificationProtocol as VerificationProtocolV2
 from veriphix.protocols import FK12, VerificationProtocol
+from veriphix.secrets import SecretFlags
+from veriphix.secrets import Secrets as SecretsV2
 from veriphix.strategies import get_graph_clifford_structure
 from veriphix.tasks import ProtocolOutcome
 from veriphix.verifying import ComputationRun, ResultAnalysis, Run, RunResult, TrappifiedSchemeParameters
@@ -51,7 +52,7 @@ if TYPE_CHECKING:
     from numpy.random import Generator
     from stim import PauliString
 
-    from veriphix.blind.measure import MeasurementPlan
+    from veriphix.delegate.measure import MeasurementPlan
 
     _StateT = TypeVar("_StateT")
     type Node = int
@@ -496,7 +497,9 @@ class ClientV2:
         if input_state is None:
             input_state = [BasicStates.PLUS] * n_inputs
         elif len(input_state) != n_inputs:
-            raise ValueError(f"Number of input states ({len(input_state)}) must be equal to the number of pattern input's ({n_inputs})")
+            raise ValueError(
+                f"Number of input states ({len(input_state)}) must be equal to the number of pattern input's ({n_inputs})"
+            )
 
         clean_pattern = CleanPattern.from_pattern(pattern)
         run_stream = self.stream_runs(clean_pattern, input_state, protocol, rng, stacklevel=stacklevel + 1)

@@ -132,7 +132,6 @@ class Secrets:
             sv.evolve_single(op=np.diag([1, np.exp(1j * angle_to_rad(theta))]).astype(np.complex128), qubit=0)
         return sv
 
-
     def blind_state_mapping(self, states_mapping: Mapping[Node, PlanarState]) -> dict[Node, Statevector]:
         return {node: Statevector(self.blind_state(node, state)) for node, state in states_mapping.items()}
 

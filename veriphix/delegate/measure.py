@@ -16,8 +16,8 @@ if TYPE_CHECKING:
     from graphix.command import BaseM, Command
     from graphix.measurements import Outcome
 
-    from veriphix.blind.secrets import Secrets
     from veriphix.client import MeasuredNode, Node
+    from veriphix.secrets import Secrets
 
 
 class MeasurementPlan(ABC):
