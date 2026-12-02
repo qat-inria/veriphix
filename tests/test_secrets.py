@@ -3,16 +3,16 @@ from __future__ import annotations
 import itertools
 from typing import TYPE_CHECKING
 
-from graphix.sim import Statevector
 import networkx as nx
 import numpy as np
 import pytest
 from graphix import Measurement, OpenGraph
 from graphix.fundamentals import ANGLE_PI, Plane
+from graphix.sim import Statevector
 from graphix.states import PlanarState
+from numpy.random import PCG64, Generator
 
 from veriphix.secrets import SecretFlags, Secrets
-from numpy.random import PCG64, Generator
 
 if TYPE_CHECKING:
     from graphix.fundamentals import Angle

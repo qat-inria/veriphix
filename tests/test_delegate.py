@@ -22,8 +22,8 @@ from veriphix.secrets import Secrets
 from veriphix.strategies import Test as StrategyTest
 
 if TYPE_CHECKING:
-    from numpy.random import Generator
     from graphix.command import CommandType
+    from numpy.random import Generator
 
 
 def generate_runnable(state: PlanarState, quantum_output: bool = False) -> Runnable:

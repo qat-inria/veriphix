@@ -86,8 +86,6 @@ class Runner[StateT]:
 
         for input_node in runnable.public.input_nodes:
             # prepare_method.preparation_bank contains all blinded states (input and N commands)
-            # It's a bit strange to access the blinded input states via the prepare method, since the blinding
-            # happens is done by the client. I think the best would be to add a new field to Runnable containing the blinded input states (Client does the blinding, and input states are not in the preparation bank)
             self._server.add_nodes(nodes=[input_node], data=runnable.prepare_method.preparation_bank[input_node])
 
         sim = PatternSimulator(

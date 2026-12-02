@@ -1,49 +1,36 @@
 import unittest
+from collections.abc import Callable, Sequence
+from typing import TypeVar
 
 import networkx as nx
 import numpy as np
 import pytest
 from graphix import Measurement, OpenGraph, Pattern
-from graphix.command import CommandKind
+from graphix.command import Command, CommandKind
 from graphix.measurements import Outcome
 from graphix.random_objects import rand_circuit
+from graphix.sim.base_backend import Backend
 from graphix.sim.statevec import StatevectorBackend
 from graphix.states import BasicStates
-from numpy.random import Generator
+from numpy.random import PCG64, Generator
 from stim import PauliString
 from typing_extensions import override
-from graphix.command import Command
 
 from veriphix.blinding import Secrets
 from veriphix.client import CleanPattern, Client, ClientMeasureMethod, ClientV2, PrivateData
-
+from veriphix.delegate import (
+    ComputationMeasurements,
+    DelegateMeasureMethod,
+    DelegatePrepareMethod,
+    Runnable,
+    Runner,
+    delegate,
+)
+from veriphix.secrets import SecretFlags
+from veriphix.secrets import Secrets as SecretsV2
 from veriphix.verifying import ComputationRun
 
-
-from veriphix.delegate import (
-    Runner,
-    ComputationMeasurements,
-    DelegatePrepareMethod,
-    DelegateMeasureMethod,
-    delegate,
-    Runnable,
-)
-from graphix.sim.base_backend import Backend
-
-from collections.abc import Sequence
-
-from collections.abc import Callable
-
-
-from veriphix.secrets import Secrets as SecretsV2
-from veriphix.secrets import SecretFlags
-from numpy.random import PCG64
-
-
 from .test_secrets import ALL_FLAGS
-
-
-from typing import TypeVar
 
 StateT = TypeVar("StateT")
 
