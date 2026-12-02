@@ -73,22 +73,23 @@ def disjoint_sets(sets: Iterable[AbstractSet[_T]]) -> bool:
 
 # [MUN] TODO: Check if we can use Graphix PauliString to drop stim dep.
 def build_stabilizer(traps: frozenset[Trap], graph: Graph, measurement_basis: Axis = Axis.X) -> PauliString:
-    """Generate the stabilizer whose eigenstate to prepare given a trap.
-    Uses the full graph entanglement!
+    """Generate the stabilizer S whose eigenstate to prepare given a trap.
+    eg for traps measured in X: 
+    .. math:: S = U_{CZ}^{-1} XXIXXXI
 
     Parameters
     ----------
     traps : frozenset[Trap]
-        _description_
+        traps to measure
     graph : Graph
-        _description_
+        entanglement graph
     measurement_basis : Axis, optional
-        _description_, by default Axis.X
+        basis in which to measure the traps, by default Axis.X
 
     Returns
     -------
     PauliString
-        _description_
+        the equivalent stabilizer before the CZ network 
     """
 
     nqubits = len(graph.nodes)
