@@ -21,11 +21,14 @@ type TestOr[_R] = _R | tuple[_R, Test]
 
 
 class TestResult(IntEnum):
+    """Result of a test round or of a single trap."""
+
     Pass = 0
     Fail = 1
 
     @staticmethod
     def from_bool(outcome: bool) -> TestResult:
+        """Return ``Fail`` if ``outcome`` is ``True``, else ``Pass``."""
         return TestResult.Fail if outcome else TestResult.Pass
 
 
@@ -86,13 +89,41 @@ class VerificationProtocol:
         return rounds
 
     def decide(self, delegation_outcome: ProtocolOutcome, threshold: float) -> bool:
-        """Return Yes if # failed rounds <= threshold, else No."""
+        """Accept the delegation if the fraction of failed test rounds is at most ``threshold``.
+
+        Parameters
+        ----------
+        delegation_outcome : ProtocolOutcome
+            The outcomes of the protocol.
+        threshold : float
+            The maximal fraction of failed test rounds.
+
+        Returns
+        -------
+        bool
+            ``True`` if the delegation is accepted.
+        """
         test_results = self.extract_test_results(delegation_outcome)
         return bool(np.mean([val for _, val in test_results.values()]) <= threshold)
 
     def extract_trap_results(
         self, delegation_outcome: ProtocolOutcome
     ) -> dict[Row, tuple[Test, dict[Trap, TrapResult]]]:
+        """Return the result of each trap of each test round.
+
+        A trap fails if the parity of the outcomes of its nodes differs from
+        the one expected from the sign of the test stabilizer.
+
+        Parameters
+        ----------
+        delegation_outcome : ProtocolOutcome
+            The outcomes of the protocol.
+
+        Returns
+        -------
+        dict[Row, tuple[Test, dict[Trap, TrapResult]]]
+            The test of each test row and the result of each of its traps.
+        """
         results: dict[Row, tuple[Test, dict[Trap, TrapResult]]] = {}
 
         for row, test in delegation_outcome.test_rows.items():
@@ -107,10 +138,22 @@ class VerificationProtocol:
         return results
 
     def extract_test_results(self, delegation_outcome: ProtocolOutcome) -> dict[Row, tuple[Test, TestResult]]:
+        """Return the result of each test round.
+
+        Parameters
+        ----------
+        delegation_outcome : ProtocolOutcome
+            The outcomes of the protocol.
+
+        Returns
+        -------
+        dict[Row, tuple[Test, TestResult]]
+            The test of each test row and its result.
+        """
         results: dict[Row, tuple[Test, TestResult]] = {}
 
         trap_results = self.extract_trap_results(delegation_outcome)
         for row, (test, trap_result) in trap_results.items():
-            results[row] = test, TestResult(all(trap_result.values()))
+            results[row] = test, TestResult(any(trap_result.values()))  # fails if any trap fails
 
         return results
