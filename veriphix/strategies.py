@@ -11,7 +11,7 @@ import networkx as nx
 import stim
 from graphix.fundamentals import Axis
 from graphix.rng import ensure_rng
-from stim import PauliString
+from stim import PauliString, Tableau
 
 type Trap = frozenset[int]
 type Node = int
@@ -31,29 +31,19 @@ if TYPE_CHECKING:
 class Test:
     """A single test in a verification protocol.
 
-    A test specifies which qubits to measure (traps), the entanglement
-    graph they belong to, and the measurement basis. The stabilizer
-    associated with a test defines the ideal eigenstate that the
-    verifier checks against.
+    A test specifies which qubits to measure (traps), the resource
+    graph they belong to, and the measurement basis in which to
+    measure the traps.
 
     Attributes
     ----------
     graph : Graph
-        The entanglement (resource) graph on which the test operates.
+        The resource graph on which the test operates.
     traps : frozenset[Trap]
-        The set of traps to measure. Each trap is a frozenset of node
+        The set of traps to measure. Each trap is a set of node
         indices representing a (possibly multi-qubit) trap.
     meas_basis : Axis, default=Axis.X
         The measurement basis in which the traps are measured.
-
-    Examples
-    --------
-    >>> from graphix.fundamentals import Axis
-    >>> import networkx as nx
-    >>> graph = nx.path_graph(3)
-    >>> test = Test(graph=graph, traps=frozenset({frozenset({0, 1})}))
-    >>> test.meas_basis
-    Axis.X
     """
 
     graph: Graph
@@ -62,54 +52,33 @@ class Test:
 
     @cached_property  # It seems that we are calling .stablizer once
     def stabilizer(self) -> PauliString:
-        """The stabilizer Pauli string for this test.
+        """The stabilizer corresponding to this test.
 
         Computes the stabilizer whose +1 eigenstate is the ideal state
         of the graph after measuring the traps in the specified basis.
-        The result is conjugated back through the CZ network to yield
-        the equivalent stabilizer on the input state.
 
         Returns
         -------
         PauliString
-            The stabilizer before the CZ network, of length equal to
-            the number of nodes in the graph.
-
-        Notes
-        -----
-        This property is cached after first access. The stabilizer is
-        computed by measuring each trap in ``meas_basis``, conjugating
-        through the inverse of the graph's Clifford structure, and
-        merging the resulting Pauli strings.
+            The stabilizer corresponding to the test, of length equal
+            to the number of nodes in the graph.
         """
         return build_stabilizer(self.traps, self.graph, self.meas_basis)
 
 
-def get_graph_clifford_structure(graph: Graph) -> stim.Tableau:
+def get_graph_clifford_structure(graph: Graph) -> Tableau:
     """Build the Clifford tableau corresponding to a graph state.
-
-    Constructs the unitary that prepares the graph state by applying
-    a CZ gate for each edge in the graph. The resulting tableau maps
-    an initial all-|+⟩ state to the graph state.
 
     Parameters
     ----------
     graph : Graph
-        The entanglement graph. Each edge (i, j) contributes a CZ gate
+        The resource graph. Each edge (i, j) contributes a CZ gate
         between qubits i and j.
 
     Returns
     -------
-    stim.Tableau
-        The Clifford tableau that maps the all-|+⟩ state to the graph state.
-
-    Examples
-    --------
-    >>> import networkx as nx
-    >>> graph = nx.path_graph(2)
-    >>> tableau = get_graph_clifford_structure(graph)
-    >>> tableau.num_rows()
-    2
+    Tableau
+        The Clifford tableau corresponding to the graph state.
     """
     circuit = stim.Circuit()
     for edge in graph.edges:
@@ -122,7 +91,7 @@ def merge(strings: list[PauliString]) -> PauliString:
     """Merge a list of Pauli strings into a single Pauli string.
 
     Computes the (signed) product of Pauli strings that are compatible,
-    i.e. they do not have anticommuting terms on any qubit. This is
+    i.e. they do not have anti-commuting terms on any qubit. This is
     used to combine the stabilizer contributions from multiple traps
     into a single stabilizer.
 
@@ -139,16 +108,8 @@ def merge(strings: list[PauliString]) -> PauliString:
     Raises
     ------
     ValueError
-        If any two Pauli strings have incompatible (ant commuting)
+        If any two Pauli strings have incompatible (anti-commuting)
         terms on the same qubit.
-
-    Examples
-    --------
-    >>> from stim import PauliString
-    >>> a = PauliString("XZI")
-    >>> b = PauliString("III")
-    >>> merge([a, b]).to_pauli_string()
-    'XZI'
     """
     n = len(strings)
     l = len(strings[0])
@@ -190,22 +151,20 @@ def build_stabilizer(
 ) -> PauliString:
     """Generate the stabilizer whose eigenstate to prepare given a trap.
 
-    eg for traps measured in X:
-    .. math:: S = U_{CZ}^{-1} XXIXXXI
-
     Parameters
     ----------
     traps : frozenset[Trap]
         Traps to measure.
     graph : Graph
-        Entanglement graph.
+        Resource graph.
     measurement_basis : Axis, default=Axis.X
         Basis in which to measure the traps.
 
     Returns
     -------
     PauliString
-        The equivalent stabilizer before the CZ network.
+        The stabilizer corresponding to the test, of length equal
+        to the number of nodes in the resource graph.
     """
 
     nqubits = len(graph.nodes)
@@ -309,14 +268,6 @@ class RandomTestSampler(TestSampler):
     ----------
     graph : Graph
         The entanglement graph from which trap nodes are sampled.
-
-    Notes
-    -----
-    The trap size and composition are both random. A node is included
-    in the trap with probability 1/2 independently. If all nodes are
-    excluded (empty trap), the sampler retries. The probability of
-    needing more than k retries is 2^(-n·k), so retries are
-    exponentially unlikely for graphs with multiple nodes.
     """
 
     graph: Graph
@@ -360,7 +311,7 @@ class GraphStabilizer:
     """A stabilizer associated with a set of nodes in a graph.
 
     Represents a Pauli stabilizer string along with the set of node
-    indices it acts non-trivially on. The symmetric difference of
+    indices it acts on non-trivially. The symmetric difference of
     node index sets and the product of Pauli strings give the
     composite stabilizer.
 
@@ -371,17 +322,6 @@ class GraphStabilizer:
         non-trivially (i.e. is not the identity).
     string : PauliString
         The Pauli string representing the stabilizer.
-
-    Examples
-    --------
-    >>> import stim
-    >>> a = GraphStabilizer(node_indices={0, 1}, string=stim.PauliString("XX"))
-    >>> b = GraphStabilizer(node_indices={1, 2}, string=stim.PauliString("IXI"))
-    >>> c = a * b
-    >>> sorted(c.node_indices)
-    [0, 2]
-    >>> c.string.to_pauli_string()
-    'XIX'
     """
 
     def __init__(self, node_indices: set[int], string: PauliString) -> None:
@@ -415,14 +355,6 @@ class GraphStabilizer:
         -------
         GraphStabilizer
             The product stabilizer.
-
-        Examples
-        --------
-        >>> import stim
-        >>> a = GraphStabilizer({0, 1}, stim.PauliString("XX"))
-        >>> b = GraphStabilizer({1, 2}, stim.PauliString("IXI"))
-        >>> (a * b).string.to_pauli_string()
-        'XIX'
         """
         return GraphStabilizer(
             node_indices=self.node_indices ^ other.node_indices,
@@ -635,32 +567,14 @@ class FK12V2(VerificationStrategy):
     ------
     ValueError
         If the provided ``manual_coloring`` does not cover all nodes
-        of the graph.
-    ValueError
-        If the provided ``manual_coloring`` is not a proper colouring
-        (a node belongs to more than one color).
-
-    Warnings
-    --------
-    When providing a ``manual_coloring``, make sure that the numbering
-    of the nodes in the original pattern/graph and the one in the
-    colouring are consistent.
+        of the graph, or is not a proper colouring (a node belongs to
+        more than one color).
 
     References
     ----------
     .. [FK12] Fitzsimons, J. F., & Kashefi, E. (2017). Unconditionally
         verifiable blind quantum computation. Physical Review A,
         96(1), 012303. https://arxiv.org/abs/1203.5217
-
-    Examples
-    --------
-    >>> import networkx as nx
-    >>> graph = nx.path_graph(3)
-    >>> # Automatic colouring
-    >>> strategy = FK12V2()
-    >>> sampler = strategy.build_sampler(graph)
-    >>> len(sampler.tests)
-    2
     """
 
     manual_coloring: Sequence[set[Node]] | None = None
@@ -735,16 +649,6 @@ class RandomTrapsV2(VerificationStrategy):
     This is a naive strategy useful for benchmarking and testing, but
     not for practical verification (it does not guarantee completeness
     or any specific security parameter).
-
-    Examples
-    --------
-    >>> import networkx as nx
-    >>> graph = nx.path_graph(3)
-    >>> strategy = RandomTrapsV2()
-    >>> sampler = strategy.build_sampler(graph)
-    >>> test = sampler.sample_test()
-    >>> len(test.traps)
-    1
     """
 
     @override
@@ -754,7 +658,7 @@ class RandomTrapsV2(VerificationStrategy):
         Parameters
         ----------
         graph : Graph
-            The entanglement (resource) graph to verify.
+            The resource graph on which to generate random traps.
 
         Returns
         -------
