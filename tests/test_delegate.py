@@ -9,7 +9,6 @@ from graphix.command import BaseM, N
 from graphix.measurements import Measurement, Outcome
 from graphix.sim.statevec import Statevector, StatevectorBackend
 from graphix.states import BasicStates, PlanarState
-from veriphix.verify.strategy import Test as StrategyTest
 
 from veriphix.delegate import (
     DelegateMeasureMethod,
@@ -20,6 +19,7 @@ from veriphix.delegate import (
     delegate,
 )
 from veriphix.secrets import Secrets
+from veriphix.verify.strategy import Test as StrategyTest
 
 if TYPE_CHECKING:
     from graphix.command import CommandType

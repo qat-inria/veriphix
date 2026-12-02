@@ -30,13 +30,13 @@ from veriphix.delegate import (
     delegate,
 )
 from veriphix.malicious_noise_model import MaliciousNoiseModel
-from veriphix.verify.protocol import Round, TestOr
-from veriphix.verify.protocol import VerificationProtocol as VerificationProtocolV2
-from veriphix.verify.protocol import FK12, VerificationProtocol
+from veriphix.protocols import FK12, VerificationProtocol
 from veriphix.secrets import SecretFlags
 from veriphix.secrets import Secrets as SecretsV2
-from veriphix.verify.strategy import get_graph_clifford_structure
 from veriphix.task import ProtocolOutcome
+from veriphix.verify.protocol import Round
+from veriphix.verify.protocol import VerificationProtocol as VerificationProtocolV2
+from veriphix.verify.strategy import get_graph_clifford_structure
 from veriphix.verifying import ComputationRun, ResultAnalysis, Run, RunResult, TrappifiedSchemeParameters
 
 if TYPE_CHECKING:
@@ -52,6 +52,7 @@ if TYPE_CHECKING:
     from numpy.random import Generator
     from stim import PauliString
 
+    from veriphix.delegate.delegate import TestOr
     from veriphix.delegate.measure import MeasurementPlan
 
     _StateT = TypeVar("_StateT")
@@ -60,8 +61,8 @@ if TYPE_CHECKING:
     type MeasuredNode = int
     type OutputNode = int
     type Domain = frozenset[MeasuredNode]
-    from veriphix.verify.strategy import Test
     from veriphix.task import Row
+    from veriphix.verify.strategy import Test
 
 
 @dataclass

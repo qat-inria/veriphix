@@ -147,9 +147,7 @@ def disjoint_sets(sets: Iterable[AbstractSet[_T]]) -> bool:
 
 
 # [MUN] TODO: Check if we can use Graphix PauliString to drop stim dep.
-def build_stabilizer(
-    traps: frozenset[Trap], graph: Graph, measurement_basis: Axis = Axis.X
-) -> PauliString:
+def build_stabilizer(traps: frozenset[Trap], graph: Graph, measurement_basis: Axis = Axis.X) -> PauliString:
     """Generate the stabilizer whose eigenstate to prepare given a trap.
 
     Parameters

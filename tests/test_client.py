@@ -16,9 +16,6 @@ from graphix.states import BasicStates, PlanarState
 from numpy.random import PCG64, Generator
 from stim import PauliString
 from typing_extensions import override
-from veriphix.verify.protocol import VerificationProtocol as VerificationProtocolV2
-from veriphix.verify.strategy import FK12
-from veriphix.task import ProtocolOutcome
 
 from veriphix.blinding import Secrets
 from veriphix.client import CleanPattern, Client, ClientMeasureMethod, ClientV2, PrivateData
@@ -32,11 +29,14 @@ from veriphix.delegate import (
 )
 from veriphix.secrets import SecretFlags
 from veriphix.secrets import Secrets as SecretsV2
+from veriphix.task import ProtocolOutcome
+from veriphix.verify.protocol import VerificationProtocol as VerificationProtocolV2
 from veriphix.verifying import ComputationRun
 
 from .test_secrets import ALL_FLAGS
 
 StateT = TypeVar("StateT")
+
 
 def test_clean_pattern(fx_rng: Generator) -> None:
     """
@@ -221,7 +221,7 @@ class TestClientV2:
         pattern = generate_pattern_rnd_circuit(2, 1, Generator(fx_bg.jumped(jumps)))
         clean_pattern = CleanPattern.from_pattern(pattern)
         input_state = [BasicStates.PLUS] * len(pattern.input_nodes)
-        protocol = VerificationProtocolV2(n_comp=10, n_test=10, strategy=FK12V2())
+        protocol = VerificationProtocolV2(n_comp=10, n_test=10)  # defaults to FK12
 
         def test_round_flags() -> list[bool]:
             rng = Generator(fx_bg.jumped(jumps))
@@ -259,7 +259,7 @@ class TestClientV2:
     def test_run_protocol(self, fx_bg: PCG64) -> None:
         """Test the default input state and the layout of the outcome table."""
         pattern = generate_pattern_rnd_circuit(2, 1, Generator(fx_bg))
-        protocol = VerificationProtocolV2(n_comp=1, n_test=1, strategy=FK12V2())
+        protocol = VerificationProtocolV2(n_comp=1, n_test=1)  # defaults to FK12
 
         def run(input_state: Sequence[PlanarState] | None) -> ProtocolOutcome:
             runner = Runner(StatevectorBackend, rng=Generator(fx_bg.jumped(1)))
@@ -276,7 +276,7 @@ class TestClientV2:
     def test_run_protocol_invalid_input(self, fx_rng: Generator) -> None:
         """Test that an input state of the wrong size is rejected."""
         pattern = generate_pattern_rnd_circuit(2, 1, fx_rng)
-        protocol = VerificationProtocolV2(n_comp=1, n_test=1, strategy=FK12V2())
+        protocol = VerificationProtocolV2(n_comp=1, n_test=1)  # defaults to FK12
         with pytest.raises(ValueError, match="Number of input states"):
             ClientV2().run_protocol(pattern, [BasicStates.PLUS], protocol, Runner(StatevectorBackend), fx_rng)
 

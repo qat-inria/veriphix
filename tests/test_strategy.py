@@ -13,6 +13,10 @@ from graphix.random_objects import rand_circuit
 from graphix.sim.statevec import StatevectorBackend
 from graphix_qasm_parser import OpenQASMParser
 from stim import PauliString
+
+from veriphix.client import ClientV2
+from veriphix.delegate import Runner
+from veriphix.task import BQPComp
 from veriphix.verify.protocol import VerificationProtocol
 from veriphix.verify.strategy import (
     FK12,
@@ -23,13 +27,10 @@ from veriphix.verify.strategy import (
     Test,
     VerificationStrategy,
 )
-from veriphix.task import BQPComp
-
-from veriphix.client import ClientV2
-from veriphix.delegate import Runner
 
 if TYPE_CHECKING:
     from numpy.random import Generator
+
     from veriphix.verify.strategy import Graph
 
 

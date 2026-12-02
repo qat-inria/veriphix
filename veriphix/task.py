@@ -23,13 +23,11 @@ type Observable = PauliString  # placeholder
 type Row = int
 type Col = int
 
+
 class TestResult(IntEnum):
     Pass = 0
     Fail = 1
 
-    @staticmethod
-    def from_bool(outcome: bool) -> TestResult:
-        return TestResult.Fail if outcome else TestResult.Pass
 
 TrapResult = TestResult
 
@@ -87,7 +85,9 @@ class Task[_T: np.generic, _R: np.generic](ABC):  # noqa: UP049
         output_outcomes = delegation_outcome.outcome_table[row_idx, col_idx]
         return self.analyze(output_outcomes)
 
-    def extract_trap_results(self, delegation_outcome: ProtocolOutcome) -> dict[Row, tuple[Test, dict[Trap, TrapResult]]]:
+    def extract_trap_results(
+        self, delegation_outcome: ProtocolOutcome
+    ) -> dict[Row, tuple[Test, dict[Trap, TrapResult]]]:
         results: dict[Row, tuple[Test, dict[Trap, TrapResult]]] = {}
 
         for row, test in delegation_outcome.test_rows.items():

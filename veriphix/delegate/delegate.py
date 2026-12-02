@@ -18,11 +18,14 @@ if TYPE_CHECKING:
     from numpy.random import Generator
 
     from veriphix.delegate import DelegateMeasureMethod, DelegatePrepareMethod
-    from veriphix.verify.protocol import TestOr
+    from veriphix.verify.strategy import Test
 
     StateT = TypeVar("StateT")
 
     type RunResult = dict[int, Outcome]
+
+
+type TestOr[_R] = _R | tuple[_R, Test]
 
 
 @dataclass(frozen=True)

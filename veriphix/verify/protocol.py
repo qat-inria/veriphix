@@ -6,14 +6,13 @@ from enum import Enum
 from typing import TYPE_CHECKING
 
 from graphix.rng import ensure_rng
-from veriphix.verify.strategy import FK12, Test
+
+from veriphix.verify.strategy import FK12
 
 if TYPE_CHECKING:
     from numpy.random import Generator
+
     from veriphix.verify.strategy import VerificationStrategy
-
-
-type TestOr[_R] = _R | tuple[_R, Test]
 
 
 class Round(Enum):
@@ -64,7 +63,6 @@ class VerificationProtocol:
             A list of ``n_comp`` computation rounds and ``n_test`` test
             rounds, in random order.
         """
-        rng = ensure_rng(stacklevel=stacklevel + 1)
         rng = ensure_rng(rng, stacklevel=stacklevel + 1)
         rounds = [Round.Computation] * self.n_comp + [Round.Test] * self.n_test
         rng.shuffle(rounds)
