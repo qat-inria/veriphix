@@ -40,7 +40,7 @@ class Test:
     ----------
     graph : Graph
         The entanglement (resource) graph on which the test operates.
-    traps : frozenset of Trap
+    traps : frozenset[Trap]
         The set of traps to measure. Each trap is a frozenset of node
         indices representing a (possibly multi-qubit) trap.
     meas_basis : Axis, default=Axis.X
@@ -101,7 +101,7 @@ def get_graph_clifford_structure(graph: Graph) -> stim.Tableau:
     Returns
     -------
     stim.Tableau
-        The Clifford tableau of the CZ circuit defined by the graph.
+        The Clifford tableau that maps the all-|+⟩ state to the graph state.
 
     Examples
     --------
@@ -128,7 +128,7 @@ def merge(strings: list[PauliString]) -> PauliString:
 
     Parameters
     ----------
-    strings : list of PauliString
+    strings : list[PauliString]
         The Pauli strings to merge. All must have the same length.
 
     Returns
@@ -168,7 +168,7 @@ def disjoint_sets(sets: Iterable[AbstractSet[_T]]) -> bool:
 
     Parameters
     ----------
-    sets : iterable of set
+    sets : Iterable[AbstractSet[_T]]
         The sets to check for pairwise disjointness.
 
     Returns
@@ -195,17 +195,17 @@ def build_stabilizer(
 
     Parameters
     ----------
-    traps : frozenset of Trap
-        traps to measure
+    traps : frozenset[Trap]
+        Traps to measure.
     graph : Graph
-        entanglement graph
-    measurement_basis : Axis, optional
-        basis in which to measure the traps, by default Axis.X
+        Entanglement graph.
+    measurement_basis : Axis, default=Axis.X
+        Basis in which to measure the traps.
 
     Returns
     -------
     PauliString
-        the equivalent stabilizer before the CZ network
+        The equivalent stabilizer before the CZ network.
     """
 
     nqubits = len(graph.nodes)
@@ -243,7 +243,7 @@ class TestSampler(ABC):
 
         Parameters
         ----------
-        rng : Generator or None, optional
+        rng : Generator | None, default=None
             Random number generator used to select a test. If ``None``,
             a default generator is used.
         stacklevel : int, default=1
@@ -268,7 +268,7 @@ class EnumeratedTestSampler(TestSampler):
 
     Attributes
     ----------
-    tests : Sequence of Test
+    tests : Sequence[Test]
         The complete list of tests to sample from. Must be non-empty.
     """
 
@@ -280,7 +280,7 @@ class EnumeratedTestSampler(TestSampler):
 
         Parameters
         ----------
-        rng : Generator or None, optional
+        rng : Generator | None, default=None
             Random number generator used to select a test. If ``None``,
             a default generator is used.
         stacklevel : int, default=1
@@ -290,11 +290,6 @@ class EnumeratedTestSampler(TestSampler):
         -------
         Test
             A randomly selected test from ``self.tests``.
-
-        Raises
-        ------
-        IndexError
-            If ``self.tests`` is empty.
         """
         rng = ensure_rng(rng, stacklevel=stacklevel + 1)
         return self.tests[int(rng.integers(len(self.tests)))]
@@ -336,7 +331,7 @@ class RandomTestSampler(TestSampler):
 
         Parameters
         ----------
-        rng : Generator or None, optional
+        rng : Generator | None, default=None
             Random number generator used to select trap nodes. If
             ``None``, a default generator is used.
         stacklevel : int, default=1
@@ -371,7 +366,7 @@ class GraphStabilizer:
 
     Attributes
     ----------
-    node_indices : set of int
+    node_indices : set[int]
         The set of node indices on which this stabilizer acts
         non-trivially (i.e. is not the identity).
     string : PauliString
@@ -394,7 +389,7 @@ class GraphStabilizer:
 
         Parameters
         ----------
-        node_indices : set of int
+        node_indices : set[int]
             The set of node indices on which the stabilizer acts
             non-trivially.
         string : PauliString
@@ -454,7 +449,7 @@ def odd_pair_generators_bfs(
 
     Parameters
     ----------
-    graph : nx.Graph
+    graph : Graph
         The resource graph.
     stabdict : dict[int, GraphStabilizer]
         Per-node canonical stabilizers S_v.
@@ -630,7 +625,7 @@ class FK12V2(VerificationStrategy):
 
     Attributes
     ----------
-    manual_coloring : Sequence of set of Node, or None, optional
+    manual_coloring : Sequence[set[Node]] | None, default=None
         A manual proper colouring to use, bypassing the automatic
         ``networkx`` greedy algorithm. Each element of the sequence is
         a set of node indices sharing the same color. If ``None``
