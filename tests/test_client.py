@@ -8,10 +8,11 @@ import pytest
 from graphix import Measurement, OpenGraph, Pattern
 from graphix.command import Command, CommandKind
 from graphix.measurements import Outcome
+from graphix.pauli import Pauli
 from graphix.random_objects import rand_circuit
 from graphix.sim.base_backend import Backend
-from graphix.sim.statevec import StatevectorBackend
-from graphix.states import BasicStates
+from graphix.sim.statevec import Statevector, StatevectorBackend
+from graphix.states import BasicStates, PlanarState
 from numpy.random import PCG64, Generator
 from stim import PauliString
 from typing_extensions import override
@@ -26,8 +27,11 @@ from veriphix.delegate import (
     Runner,
     delegate,
 )
+from veriphix.protocol import VerificationProtocol as VerificationProtocolV2
 from veriphix.secrets import SecretFlags
 from veriphix.secrets import Secrets as SecretsV2
+from veriphix.strategies import FK12V2
+from veriphix.tasks import ProtocolOutcome
 from veriphix.verifying import ComputationRun
 
 from .test_secrets import ALL_FLAGS
@@ -211,6 +215,71 @@ class TestClientV2:
                     assert outcome == (server_result + client_flip_value) % 2
             case _:
                 pass
+
+    @pytest.mark.parametrize("jumps", range(1, 3))
+    def test_stream_runs(self, fx_bg: PCG64, jumps: int) -> None:
+        """Test that the rounds are drawn in the protocol's proportions, in an order fixed by the seed."""
+        pattern = generate_pattern_rnd_circuit(2, 1, Generator(fx_bg.jumped(jumps)))
+        clean_pattern = CleanPattern.from_pattern(pattern)
+        input_state = [BasicStates.PLUS] * len(pattern.input_nodes)
+        protocol = VerificationProtocolV2(n_comp=10, n_test=10, strategy=FK12V2())
+
+        def test_round_flags() -> list[bool]:
+            rng = Generator(fx_bg.jumped(jumps))
+            return [
+                isinstance(item, tuple) for item in ClientV2().stream_runs(clean_pattern, input_state, protocol, rng)
+            ]
+
+        flags = test_round_flags()
+        assert sum(flags) == protocol.n_test
+        assert len(flags) == protocol.n_comp + protocol.n_test
+        assert flags == test_round_flags()
+
+    @pytest.mark.xfail(strict=True, reason="States are assigned in the iteration order of `nodes`, not by node label.")
+    def test_generate_test_states(self) -> None:
+        """Test that each node is prepared in the +1 eigenstate of its Pauli in the stabilizer."""
+        paulis = "XYZ"
+        nodes = dict.fromkeys([2, 0, 1]).keys()  # Set whose iteration order differs from the node labels
+        states = ClientV2.generate_test_states(nodes, PauliString(paulis))
+        for node, pauli in enumerate(paulis):
+            psi = Statevector(data=states[node], nqubit=1).psi
+            assert np.allclose(getattr(Pauli, pauli).matrix @ psi, psi)
+
+    def test_build_runnable_fresh_secrets(self, fx_rng: Generator) -> None:
+        """Test that every run is blinded with newly sampled secrets."""
+        pattern = generate_pattern_rnd_circuit(3, 3, fx_rng)
+        clean_pattern = CleanPattern.from_pattern(pattern)
+        states_mapping = ClientV2.generate_computation_states(
+            clean_pattern.public, [BasicStates.PLUS] * len(pattern.input_nodes)
+        )
+        plan = ComputationMeasurements(clean_pattern.private.measurements)
+        client = ClientV2()
+        runnables = [client.build_runnable(clean_pattern, states_mapping, plan, fx_rng) for _ in range(2)]
+        assert runnables[0].measure_method.secrets != runnables[1].measure_method.secrets
+
+    def test_run_protocol(self, fx_bg: PCG64) -> None:
+        """Test the default input state and the layout of the outcome table."""
+        pattern = generate_pattern_rnd_circuit(2, 1, Generator(fx_bg))
+        protocol = VerificationProtocolV2(n_comp=1, n_test=1, strategy=FK12V2())
+
+        def run(input_state: Sequence[PlanarState] | None) -> ProtocolOutcome:
+            runner = Runner(StatevectorBackend, rng=Generator(fx_bg.jumped(1)))
+            return ClientV2().run_protocol(pattern, input_state, protocol, runner, Generator(fx_bg.jumped(2)))
+
+        outcome = run(None)
+        assert np.array_equal(outcome.outcome_table, run([BasicStates.PLUS] * len(pattern.input_nodes)).outcome_table)
+
+        assert outcome.outcome_table.shape == (2, len(pattern.nodes()))
+        assert len(outcome.test_rows) == protocol.n_test
+        output_cols = [outcome.node_col_mapping[node] for node in pattern.output_nodes]
+        assert not outcome.outcome_table[:, output_cols].any()
+
+    def test_run_protocol_invalid_input(self, fx_rng: Generator) -> None:
+        """Test that an input state of the wrong size is rejected."""
+        pattern = generate_pattern_rnd_circuit(2, 1, fx_rng)
+        protocol = VerificationProtocolV2(n_comp=1, n_test=1, strategy=FK12V2())
+        with pytest.raises(ValueError, match="Number of input states"):
+            ClientV2().run_protocol(pattern, [BasicStates.PLUS], protocol, Runner(StatevectorBackend), fx_rng)
 
 
 class TestClient:
