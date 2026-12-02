@@ -18,7 +18,6 @@ from veriphix.client import CleanPattern, Client, ClientMeasureMethod
 from veriphix.verifying import ComputationRun
 
 
-
 def test_clean_pattern(fx_rng: Generator) -> None:
     """
     Test to check that the CleanPattern class accurately removes the measurement angles and by-products from a pattern.
@@ -27,22 +26,23 @@ def test_clean_pattern(fx_rng: Generator) -> None:
     depth = 1
     circuit = rand_circuit(nqubits, depth, fx_rng)
     pattern = circuit.transpile().pattern
-    pattern.standardize()
     clean_pattern = CleanPattern.from_pattern(pattern)
 
     # Check public pattern has no information on measurement angles and no corrections
     for cmd in clean_pattern.public:
-        if cmd.kind == CommandKind.M:
-            with pytest.raises(AttributeError):
-                _ = cmd.measurement
-        else:
-            assert cmd.kind not in (CommandKind.X, CommandKind.Z)
+        match cmd.kind:
+            case CommandKind.M:
+                with pytest.raises(AttributeError):
+                    _ = cmd.measurement
+            case CommandKind.X | CommandKind.Z:
+                raise AssertionError("Public pattern contains by-product commands.")
+            case _:
+                continue
 
-    # Check measurement and by-product data was stored correctly as private data
-    for node, cmd in pattern.measurement_commands().items():
-        assert clean_pattern.private.measurements[node] == cmd
+    # Check measurement and by-product data were stored correctly as private data
+    assert clean_pattern.private.measurements == pattern.measurement_commands()
+    pattern.standardize()
     for cmd in pattern.correction_commands():
-        # if cmd in pattern.output_nodes: ?
         if cmd.kind == CommandKind.X:
             assert clean_pattern.private.x_byproducts[cmd.node] == cmd.domain
         else:
