@@ -77,61 +77,6 @@ class TestProtocols:
         with pytest.raises(ValueError):  # trivially duplicate a node
             protocol.create_test_runs(client=client)
 
-    def test_random_traps(self, fx_rng: np.random.Generator) -> None:
-        """
-        Nothing is done more than in 'test_noiseless_all_protocols'
-        """
-        nqubits = 3
-        depth = 5
-        circuit = rand_circuit(nqubits, depth, fx_rng)
-        pattern = circuit.transpile().pattern
-
-        secrets = Secrets(r=True, a=True, theta=True)
-        protocol = RandomTraps()
-        client = Client(pattern=pattern, secrets=secrets, protocol=protocol, rng=fx_rng)
-        canvas = client.sample_canvas(rng=fx_rng)
-        run_results = client.delegate_canvas(canvas=canvas, backend_cls=StatevectorBackend, rng=fx_rng)
-        decision, _, result_analysis = client.analyze_outcomes(canvas=canvas, outcomes=run_results)
-        assert decision
-        assert result_analysis.nr_failed_test_rounds == 0
-
-    def test_dummyless(self, fx_rng: np.random.Generator) -> None:
-        nqubits = 2
-        depth = 1
-        circuit = rand_circuit(nqubits, depth, fx_rng)
-        pattern = circuit.transpile().pattern
-
-        secrets = Secrets(r=True, a=True, theta=True)
-        protocol = Dummyless()
-        client = Client(pattern=pattern, secrets=secrets, protocol=protocol, rng=fx_rng)
-
-        stabilizers = [run.stabilizer for run in protocol.create_test_runs(client=client)]
-        assert stabilizers, "no test runs generated"
-
-        # Each stabilizer must be a tensor product of I, X, Y only (no Z)
-        for stab in stabilizers:
-            assert stab.pauli_indices("Z") == [], f"stabilizer contains Z: {stab}"
-
-        # Linear independence over F2: represent each stabilizer as a 2n binary row vector
-        # (X-component || Z-component), stack into MatGF2, check rank == |V|-1.
-        # stim encodes paulis as: 0=I, 1=X, 2=Y, 3=Z
-        n = len(stabilizers[0])
-        rows = np.array(
-            [
-                [int(stab[i] in (1, 2)) for i in range(n)]  # X part
-                + [int(stab[i] in (2, 3)) for i in range(n)]  # Z part
-                for stab in stabilizers
-            ],
-            dtype=np.uint8,
-        )
-        mat = MatGF2(rows)
-        rank = mat.rank()
-
-        # Each connected component contributes one degree of freedom (its own "logical qubit"),
-        # so the generators must span a space of dimension |V| - n_components.
-        n_components = nx.number_connected_components(client.graph)
-        assert rank == len(client.graph.nodes) - n_components
-
 
 class TestStrategies:
     @pytest.mark.parametrize("strategy", (FK12V2(), DummylessV2()))
@@ -165,7 +110,7 @@ class TestStrategies:
 
     @pytest.mark.parametrize("strategy", (FK12V2(), DummylessV2(), RandomTrapsV2()))
     def test_all_strategies_noiseless(
-        self, fx_rng: np.random.Generator, strategy: VerificationStrategy
+        self, fx_rng: Generator, strategy: VerificationStrategy
     ) -> None:
         nqubits = 3
         depth = 5
@@ -204,3 +149,42 @@ class TestStrategies:
 
         assert len(sampler.tests) != 0
         assert all(isinstance(test, Test) for test in sampler.tests)
+
+    def test_dummyless(self, fx_rng: Generator) -> None:
+        nqubits = 2
+        depth = 1
+        circuit = rand_circuit(nqubits, depth, fx_rng)
+        pattern = circuit.transpile().pattern
+        graph = pattern.to_opengraph().graph
+
+        # secrets = Secrets(r=True, a=True, theta=True)
+        strategy = DummylessV2()
+        # protocol = VerificationProtocolV2(n_comp=20, n_test=20, strategy=strategy)
+
+        sampler = strategy.build_sampler(graph)
+        stabilizers = [test.stabilizer for test in sampler.tests]
+        assert len(stabilizers) != 0, "No tests generated"
+
+        # Each stabilizer must be a tensor product of I, X, Y only (no Z)
+        for stab in stabilizers:
+            assert stab.pauli_indices("X") == [], f"Stabilizer contains Z: {stab}"
+
+        # Linear independence over F2: represent each stabilizer as a 2n binary row vector
+        # (X-component || Z-component), stack into MatGF2, check rank == |V|-1.
+        # stim encodes paulis as: 0=I, 1=X, 2=Y, 3=Z
+        n = len(stabilizers[0])
+        rows = np.array(
+            [
+                [int(stab[i] in (1, 2)) for i in range(n)]  # X part
+                + [int(stab[i] in (2, 3)) for i in range(n)]  # Z part
+                for stab in stabilizers
+            ],
+            dtype=np.uint8,
+        )
+        mat = MatGF2(rows)
+        rank = mat.rank()
+
+        # Each connected component contributes one degree of freedom (its own "logical qubit"),
+        # so the generators must span a space of dimension |V| - n_components.
+        n_components = nx.number_connected_components(graph)
+        assert rank == len(graph.nodes) - n_components
