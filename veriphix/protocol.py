@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import enum
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import TYPE_CHECKING
 
 from graphix.rng import ensure_rng
 
-from veriphix.strategies import Test
+from veriphix.strategies import FK12, Test
 
 if TYPE_CHECKING:
     from numpy.random import Generator
@@ -41,13 +41,13 @@ class VerificationProtocol:
         Number of computation rounds.
     n_test : int
         Number of test rounds.
-    strategy : VerificationStrategy
+    strategy : VerificationStrategy, default = FK12
         Strategy used to generate tests.
     """
 
     n_comp: int
     n_test: int
-    strategy: VerificationStrategy
+    strategy: VerificationStrategy = field(default_factory=FK12)
 
     def shuffle_rounds(self, rng: Generator | None, *, stacklevel: int = 1) -> list[Round]:
         """Return the computation and test rounds in random order.
