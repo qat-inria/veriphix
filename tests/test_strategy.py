@@ -78,8 +78,7 @@ class TestStrategies:
 
         client = ClientV2()
         outcome = client.run_protocol(task.pattern, input_state, protocol, runner, fx_rng)
-        print([val for _, val in task.extract_test_results(outcome).values()])
-        assert task.decide(outcome, threshold=0)
+        assert protocol.decide(outcome, threshold=0)
 
     @pytest.mark.parametrize("manual", (False,))
     def test_FK12(self, manual: bool) -> None:

@@ -6,14 +6,13 @@ The currently handled tasks are BQP (rVBQC) and Observable Estimation (without P
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from enum import IntEnum
 from typing import assert_never, override
 
 import numpy as np
 import numpy.typing as npt
 from graphix import Command, Pattern, PauliMeasurement
 
-from veriphix.verify.strategy import Test, Trap
+from veriphix.verify.strategy import Test
 
 type Node = int
 
@@ -22,14 +21,6 @@ from stim import PauliString
 type Observable = PauliString  # placeholder
 type Row = int
 type Col = int
-
-
-class TestResult(IntEnum):
-    Pass = 0
-    Fail = 1
-
-
-TrapResult = TestResult
 
 
 @dataclass(frozen=True)
@@ -68,11 +59,6 @@ class Task[_T: np.generic, _R: np.generic](ABC):  # noqa: UP049
         """Aggregate results of all computation rounds"""
         ...
 
-    def decide(self, delegation_outcome: ProtocolOutcome, threshold: float) -> bool:
-        """Return Yes if # failed rounds <= threshold, else No."""
-        test_results = self.extract_test_results(delegation_outcome)
-        return bool(np.mean([val for _, val in test_results.values()]) <= threshold)
-
     def aggregate_computation_results(self, delegation_outcome: ProtocolOutcome) -> _R:
         """Form of _T depends on the task. For BQP it should be a bool, whereas for OE a float."""
         computation_results = self.extract_computation_results(delegation_outcome)
@@ -84,31 +70,6 @@ class Task[_T: np.generic, _R: np.generic](ABC):  # noqa: UP049
         col_idx = [delegation_outcome.node_col_mapping[node] for node in self.output_nodes]
         output_outcomes = delegation_outcome.outcome_table[row_idx, col_idx]
         return self.analyze(output_outcomes)
-
-    def extract_trap_results(
-        self, delegation_outcome: ProtocolOutcome
-    ) -> dict[Row, tuple[Test, dict[Trap, TrapResult]]]:
-        results: dict[Row, tuple[Test, dict[Trap, TrapResult]]] = {}
-
-        for row, test in delegation_outcome.test_rows.items():
-            trap_result: dict[Trap, TrapResult] = {}
-            for trap in test.traps:
-                trap_idx = [delegation_outcome.node_col_mapping[node] for node in trap]
-                outcomes = delegation_outcome.outcome_table[row, trap_idx]
-                trap_outcome = np.sum(outcomes) % 2 ^ (test.stabilizer.sign == -1)
-                trap_result[trap] = TrapResult(trap_outcome)
-            results[row] = test, trap_result
-
-        return results
-
-    def extract_test_results(self, delegation_outcome: ProtocolOutcome) -> dict[Row, tuple[Test, TestResult]]:
-        results: dict[Row, tuple[Test, TestResult]] = {}
-
-        trap_results = self.extract_trap_results(delegation_outcome)
-        for row, (test, trap_result) in trap_results.items():
-            results[row] = test, TestResult(all(trap_result.values()))
-
-        return results
 
 
 class BQPComp(Task[np.bool, np.bool]):
