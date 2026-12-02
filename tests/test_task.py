@@ -1,8 +1,7 @@
 import pytest
 from graphix import Circuit, Pattern
 from stim import PauliString
-
-from veriphix.tasks import BQPComp, preprocess_pattern
+from veriphix.task import BQPComp, preprocess_pattern
 
 
 @pytest.fixture

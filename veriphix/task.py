@@ -6,13 +6,14 @@ The currently handled tasks are BQP (rVBQC) and Observable Estimation (without P
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from enum import IntEnum
 from typing import assert_never, override
 
 import numpy as np
 import numpy.typing as npt
 from graphix import Command, Pattern, PauliMeasurement
 
-from veriphix.strategies import Test, Trap
+from veriphix.verify.strategy import Test, Trap
 
 type Node = int
 
@@ -22,12 +23,15 @@ type Observable = PauliString  # placeholder
 type Row = int
 type Col = int
 
-# class TestResult(Enum):
-#     Pass = auto()
-#     Fail = auto()
-#
-#     @staticmethod
-#     def from_bool() ->
+class TestResult(IntEnum):
+    Pass = 0
+    Fail = 1
+
+    @staticmethod
+    def from_bool(outcome: bool) -> TestResult:
+        return TestResult.Fail if outcome else TestResult.Pass
+
+TrapResult = TestResult
 
 
 @dataclass(frozen=True)
@@ -83,28 +87,26 @@ class Task[_T: np.generic, _R: np.generic](ABC):  # noqa: UP049
         output_outcomes = delegation_outcome.outcome_table[row_idx, col_idx]
         return self.analyze(output_outcomes)
 
-    def extract_trap_results(self, delegation_outcome: ProtocolOutcome) -> dict[Row, tuple[Test, dict[Trap, bool]]]:
-        results: dict[Row, tuple[Test, dict[Trap, bool]]] = {}
+    def extract_trap_results(self, delegation_outcome: ProtocolOutcome) -> dict[Row, tuple[Test, dict[Trap, TrapResult]]]:
+        results: dict[Row, tuple[Test, dict[Trap, TrapResult]]] = {}
 
         for row, test in delegation_outcome.test_rows.items():
-            trap_result: dict[Trap, bool] = {}
+            trap_result: dict[Trap, TrapResult] = {}
             for trap in test.traps:
                 trap_idx = [delegation_outcome.node_col_mapping[node] for node in trap]
                 outcomes = delegation_outcome.outcome_table[row, trap_idx]
                 trap_outcome = np.sum(outcomes) % 2 ^ (test.stabilizer.sign == -1)
-                trap_result[trap] = bool(
-                    trap_outcome
-                )  # True means the trap failed (to be verified) -> replace bool by a enum Success/Fail
+                trap_result[trap] = TrapResult(trap_outcome)
             results[row] = test, trap_result
 
         return results
 
-    def extract_test_results(self, delegation_outcome: ProtocolOutcome) -> dict[Row, tuple[Test, bool]]:
-        results: dict[Row, tuple[Test, bool]] = {}
+    def extract_test_results(self, delegation_outcome: ProtocolOutcome) -> dict[Row, tuple[Test, TestResult]]:
+        results: dict[Row, tuple[Test, TestResult]] = {}
 
         trap_results = self.extract_trap_results(delegation_outcome)
         for row, (test, trap_result) in trap_results.items():
-            results[row] = test, any(trap_result.values())
+            results[row] = test, TestResult(all(trap_result.values()))
 
         return results
 

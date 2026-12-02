@@ -16,6 +16,9 @@ from graphix.states import BasicStates, PlanarState
 from numpy.random import PCG64, Generator
 from stim import PauliString
 from typing_extensions import override
+from veriphix.verify.protocol import VerificationProtocol as VerificationProtocolV2
+from veriphix.verify.strategy import FK12
+from veriphix.task import ProtocolOutcome
 
 from veriphix.blinding import Secrets
 from veriphix.client import CleanPattern, Client, ClientMeasureMethod, ClientV2, PrivateData
@@ -27,11 +30,8 @@ from veriphix.delegate import (
     Runner,
     delegate,
 )
-from veriphix.protocol import VerificationProtocol as VerificationProtocolV2
 from veriphix.secrets import SecretFlags
 from veriphix.secrets import Secrets as SecretsV2
-from veriphix.strategies import FK12V2
-from veriphix.tasks import ProtocolOutcome
 from veriphix.verifying import ComputationRun
 
 from .test_secrets import ALL_FLAGS

@@ -13,11 +13,8 @@ from graphix.random_objects import rand_circuit
 from graphix.sim.statevec import StatevectorBackend
 from graphix_qasm_parser import OpenQASMParser
 from stim import PauliString
-
-from veriphix.client import ClientV2
-from veriphix.delegate import Runner
-from veriphix.protocol import VerificationProtocol
-from veriphix.strategies import (
+from veriphix.verify.protocol import VerificationProtocol
+from veriphix.verify.strategy import (
     FK12,
     Dummyless,
     EnumeratedTestSampler,
@@ -26,12 +23,14 @@ from veriphix.strategies import (
     Test,
     VerificationStrategy,
 )
-from veriphix.tasks import BQPComp
+from veriphix.task import BQPComp
+
+from veriphix.client import ClientV2
+from veriphix.delegate import Runner
 
 if TYPE_CHECKING:
     from numpy.random import Generator
-
-    from veriphix.strategies import Graph
+    from veriphix.verify.strategy import Graph
 
 
 class TestStrategies:
@@ -78,6 +77,7 @@ class TestStrategies:
 
         client = ClientV2()
         outcome = client.run_protocol(task.pattern, input_state, protocol, runner, fx_rng)
+        print([val for _, val in task.extract_test_results(outcome).values()])
         assert task.decide(outcome, threshold=0)
 
     @pytest.mark.parametrize("manual", (False,))

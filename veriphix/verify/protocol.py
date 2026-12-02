@@ -6,13 +6,11 @@ from enum import Enum
 from typing import TYPE_CHECKING
 
 from graphix.rng import ensure_rng
-
-from veriphix.strategies import FK12, Test
+from veriphix.verify.strategy import FK12, Test
 
 if TYPE_CHECKING:
     from numpy.random import Generator
-
-    from veriphix.strategies import VerificationStrategy
+    from veriphix.verify.strategy import VerificationStrategy
 
 
 type TestOr[_R] = _R | tuple[_R, Test]
