@@ -3,6 +3,7 @@ from __future__ import annotations
 import dataclasses
 from dataclasses import dataclass
 from math import ceil
+from multiprocessing import Value
 from typing import TYPE_CHECKING, assert_never, cast
 
 import numpy as np
@@ -482,7 +483,7 @@ class ClientV2:
     def run_protocol(
         self,
         pattern: Pattern,
-        input_state: Sequence[PlanarState],
+        input_state: Sequence[PlanarState] | None,
         protocol: VerificationProtocolV2,
         runner: Runner[_StateT],
         rng: Generator | None = None,
@@ -490,6 +491,12 @@ class ClientV2:
         stacklevel: int = 1,
     ) -> ProtocolOutcome:
 
+        n_inputs = len(pattern.input_nodes)
+
+        if input_state is None:
+            input_state = [BasicStates.PLUS] * n_inputs
+        elif len(input_state) != n_inputs:
+            raise ValueError(f"Number of input states ({len(input_state)}) must be equal to the number of pattern input's ({n_inputs})")
 
         clean_pattern = CleanPattern.from_pattern(pattern)
         run_stream = self.stream_runs(clean_pattern, input_state, protocol, rng, stacklevel=stacklevel + 1)
