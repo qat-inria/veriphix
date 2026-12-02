@@ -6,7 +6,7 @@ import networkx as nx
 import numpy as np
 import pytest
 from graphix import Measurement, OpenGraph, Pattern
-from graphix.command import Command, CommandKind
+from graphix.command import Command
 from graphix.measurements import Outcome
 from graphix.pauli import Pauli
 from graphix.random_objects import rand_circuit
@@ -18,7 +18,7 @@ from stim import PauliString
 from typing_extensions import override
 
 from veriphix.blinding import Secrets
-from veriphix.client import CleanPattern, Client, ClientMeasureMethod, ClientV2, PrivateData
+from veriphix.client import Client, ClientMeasureMethod, ClientV2
 from veriphix.delegate import (
     ComputationMeasurements,
     DelegateMeasureMethod,
@@ -27,6 +27,7 @@ from veriphix.delegate import (
     Runner,
     delegate,
 )
+from veriphix.pattern import DelegatedPattern
 from veriphix.secrets import SecretFlags
 from veriphix.secrets import Secrets as SecretsV2
 from veriphix.verify.protocol import ProtocolOutcome
@@ -38,39 +39,8 @@ from .test_secrets import ALL_FLAGS
 StateT = TypeVar("StateT")
 
 
-def test_clean_pattern(fx_rng: Generator) -> None:
-    """
-    Test to check that the CleanPattern class accurately removes the measurement angles and by-products from a pattern.
-    """
-    nqubits = 2
-    depth = 1
-    circuit = rand_circuit(nqubits, depth, fx_rng)
-    pattern = circuit.transpile().pattern
-    clean_pattern = CleanPattern.from_pattern(pattern)
-
-    # Check public pattern has no information on measurement angles and no corrections
-    for cmd in clean_pattern.public:
-        match cmd.kind:
-            case CommandKind.M:
-                with pytest.raises(AttributeError):
-                    _ = cmd.measurement
-            case CommandKind.X | CommandKind.Z:
-                raise AssertionError("Public pattern contains by-product commands.")
-            case _:
-                continue
-
-    # Check measurement and by-product data were stored correctly as private data
-    assert clean_pattern.private.measurements == pattern.measurement_commands()
-    pattern.standardize()
-    for cmd in pattern.correction_commands():
-        if cmd.kind == CommandKind.X:
-            assert clean_pattern.private.x_byproducts[cmd.node] == cmd.domain
-        else:
-            assert clean_pattern.private.z_byproducts[cmd.node] == cmd.domain
-
-
 def decode_output(
-    node: int, results: dict[int, Outcome], private_data: PrivateData, secrets: SecretsV2
+    node: int, results: dict[int, Outcome], delegated_pattern: DelegatedPattern, secrets: SecretsV2
 ) -> tuple[int, int]:
     """Compute the ``(Z, X)`` byproduct corrections to apply on an output node.
 
@@ -82,22 +52,22 @@ def decode_output(
       neighbours' ``a`` secrets through the entangling ``CZ``\\ s);
     - the ``X`` correction absorbs the input node's own ``a`` encryption.
     """
-    z_decoding = sum(results[z_dep] for z_dep in private_data.z_byproducts.get(node, set())) % 2
+    z_decoding = sum(results[z_dep] for z_dep in delegated_pattern.z_byproducts.get(node, set())) % 2
     z_decoding ^= node in secrets.decoding_r
-    x_decoding = sum(results[x_dep] for x_dep in private_data.x_byproducts.get(node, set())) % 2
+    x_decoding = sum(results[x_dep] for x_dep in delegated_pattern.x_byproducts.get(node, set())) % 2
     x_decoding ^= node in secrets.a
     return z_decoding, x_decoding
 
 
 def decode_quantum_output(
     results: dict[int, Outcome],
-    private_data: PrivateData,
+    delegated_pattern: DelegatedPattern,
     secrets: SecretsV2,
     output_nodes: Sequence[int],
     backend: Backend[StateT],
 ) -> None:
     for node in output_nodes:
-        z_decoding, x_decoding = decode_output(node, results, private_data, secrets)
+        z_decoding, x_decoding = decode_output(node, results, delegated_pattern, secrets)
         if z_decoding:
             backend.correct_byproduct(Command.Z(node, set()))
         if x_decoding:
@@ -147,11 +117,11 @@ class TestClientV2:
         server_factory = lambda: StatevectorBackend.with_capacity(max_qubits=pattern.max_space())
         runner = Runner(server_factory, rng=rng)
 
-        clean_pattern = CleanPattern.from_pattern(pattern)
+        delegated_pattern = DelegatedPattern.from_pattern(pattern)
         client = ClientV2(flags)
-        states_mapping = client.generate_computation_states(clean_pattern.public, input_state)
-        computation_plan = ComputationMeasurements(clean_pattern.private.measurements)
-        runnable = client.build_runnable(clean_pattern, states_mapping, computation_plan, rng)
+        states_mapping = client.generate_computation_states(delegated_pattern.public, input_state)
+        computation_plan = ComputationMeasurements(delegated_pattern.measurements)
+        runnable = client.build_runnable(delegated_pattern, states_mapping, computation_plan, rng)
         run_result = next(delegate(iter([runnable]), runner))
 
         assert runner._server is not None
@@ -159,7 +129,7 @@ class TestClientV2:
             case dict():
                 decode_quantum_output(
                     run_result,
-                    clean_pattern.private,
+                    delegated_pattern,
                     runnable.measure_method.secrets,
                     pattern.output_nodes,
                     runner._server,
@@ -193,15 +163,15 @@ class TestClientV2:
         server_factory = lambda: StatevectorBackend.with_capacity(max_qubits=pattern.max_space())
         runner = Runner(server_factory, rng=rng)
 
-        clean_pattern = CleanPattern.from_pattern(pattern)
-        states_mapping = ClientV2.generate_computation_states(clean_pattern.public, input_state)
-        computation_plan = ComputationMeasurements(clean_pattern.private.measurements)
+        delegated_pattern = DelegatedPattern.from_pattern(pattern)
+        states_mapping = ClientV2.generate_computation_states(delegated_pattern.public, input_state)
+        computation_plan = ComputationMeasurements(delegated_pattern.measurements)
 
         secret_flags = SecretFlags(a=False)
-        secrets = SecretsV2.sample(clean_pattern.private.open_graph, secret_flags, rng=rng)
+        secrets = SecretsV2.sample(delegated_pattern.open_graph, secret_flags, rng=rng)
         measure_method = CacheMeasureMethod(secrets, computation_plan)
         prepare_method = DelegatePrepareMethod(secrets.blind_state_mapping(states_mapping))
-        runnable = Runnable(clean_pattern.public, measure_method, prepare_method)
+        runnable = Runnable(delegated_pattern.public, measure_method, prepare_method)
 
         run_result = next(delegate(iter([runnable]), runner))
 
@@ -219,14 +189,15 @@ class TestClientV2:
     def test_stream_runs(self, fx_bg: PCG64, jumps: int) -> None:
         """Test that the rounds are drawn in the protocol's proportions, in an order fixed by the seed."""
         pattern = generate_pattern_rnd_circuit(2, 1, Generator(fx_bg.jumped(jumps)))
-        clean_pattern = CleanPattern.from_pattern(pattern)
+        delegated_pattern = DelegatedPattern.from_pattern(pattern)
         input_state = [BasicStates.PLUS] * len(pattern.input_nodes)
         protocol = VerificationProtocolV2(n_comp=10, n_test=10)  # defaults to FK12
 
         def test_round_flags() -> list[bool]:
             rng = Generator(fx_bg.jumped(jumps))
             return [
-                isinstance(item, tuple) for item in ClientV2().stream_runs(clean_pattern, input_state, protocol, rng)
+                isinstance(item, tuple)
+                for item in ClientV2().stream_runs(delegated_pattern, input_state, protocol, rng)
             ]
 
         flags = test_round_flags()
@@ -247,13 +218,13 @@ class TestClientV2:
     def test_build_runnable_fresh_secrets(self, fx_rng: Generator) -> None:
         """Test that every run is blinded with newly sampled secrets."""
         pattern = generate_pattern_rnd_circuit(3, 3, fx_rng)
-        clean_pattern = CleanPattern.from_pattern(pattern)
+        delegated_pattern = DelegatedPattern.from_pattern(pattern)
         states_mapping = ClientV2.generate_computation_states(
-            clean_pattern.public, [BasicStates.PLUS] * len(pattern.input_nodes)
+            delegated_pattern.public, [BasicStates.PLUS] * len(pattern.input_nodes)
         )
-        plan = ComputationMeasurements(clean_pattern.private.measurements)
+        plan = ComputationMeasurements(delegated_pattern.measurements)
         client = ClientV2()
-        runnables = [client.build_runnable(clean_pattern, states_mapping, plan, fx_rng) for _ in range(2)]
+        runnables = [client.build_runnable(delegated_pattern, states_mapping, plan, fx_rng) for _ in range(2)]
         assert runnables[0].measure_method.secrets != runnables[1].measure_method.secrets
 
     def test_run_protocol(self, fx_bg: PCG64) -> None:

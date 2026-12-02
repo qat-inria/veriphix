@@ -1,0 +1,93 @@
+"""Patterns delegated by the Client to the Server."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from functools import cached_property
+from typing import TYPE_CHECKING, cast
+
+from graphix import Pattern, StandardizedPattern
+from graphix.command import BaseM, CommandKind
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from graphix import OpenGraph
+    from graphix.command import Command, CommandType
+    from graphix.measurements import Measurement
+
+    from veriphix.nodes import Domain, MeasuredNode, OutputNode
+
+
+@dataclass(frozen=True)
+class DelegatedPattern:
+    """Client-side description of a delegated computation, with the view sent to the Server.
+
+    Only :attr:`public` is sent to the Server. The other attributes are derived
+    from the standardized pattern and remain on the Client side.
+
+    Attributes
+    ----------
+    pattern : StandardizedPattern
+        The standardized pattern of the computation.
+    """
+
+    pattern: StandardizedPattern
+
+    @classmethod
+    def from_pattern(cls, pattern: Pattern) -> DelegatedPattern:
+        """Standardize ``pattern`` and wrap it.
+
+        Standardization absorbs the intermediate corrections into the measurement
+        domains, so that corrections only remain on output nodes.
+
+        Parameters
+        ----------
+        pattern : Pattern
+            The pattern to delegate.
+
+        Returns
+        -------
+        DelegatedPattern
+            The delegated pattern.
+        """
+        return cls(StandardizedPattern.from_pattern(pattern))
+
+    @cached_property
+    def public(self) -> Pattern:
+        """Pattern executed by the Server.
+
+        It is the space-optimal form of :attr:`pattern` in which measurements carry
+        neither angle nor domains and corrections are removed.
+        """
+        public = Pattern(self.pattern.input_nodes)
+        for cmd in self.pattern.to_space_optimal_pattern():
+            match cmd.kind:
+                case CommandKind.X | CommandKind.Z:
+                    continue
+                case CommandKind.M:
+                    public.add(cast("CommandType", BaseM(node=cmd.node)))
+                case _:
+                    public.add(cmd)
+        public.reorder_output_nodes(self.pattern.output_nodes)
+        return public
+
+    @cached_property
+    def open_graph(self) -> OpenGraph[Measurement]:
+        """Open graph of :attr:`pattern`."""
+        return self.pattern.to_opengraph()
+
+    @cached_property
+    def measurements(self) -> Mapping[MeasuredNode, Command.M]:
+        """Measurement command of each measured node."""
+        return {cmd.node: cmd for cmd in self.pattern.m_list}
+
+    @property
+    def x_byproducts(self) -> Mapping[OutputNode, Domain]:
+        """Domain of the ``X`` correction of each corrected output node."""
+        return self.pattern.x_dict
+
+    @property
+    def z_byproducts(self) -> Mapping[OutputNode, Domain]:
+        """Domain of the ``Z`` correction of each corrected output node."""
+        return self.pattern.z_dict
