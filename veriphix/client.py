@@ -436,7 +436,7 @@ class ClientV2:
         measure_method = DelegateMeasureMethod(secrets, plan)
 
         # states_mapping maps a blinded state to ALL nodes, inputs and ancillas
-        preparation_bank = self.blind_states(secrets, states_mapping)
+        preparation_bank = secrets.blind_state_mapping(states_mapping)
         prepare_method = DelegatePrepareMethod(preparation_bank)
 
         # At this stage, input nodes have not been addded the backend, but the prepare method has the capability to do so.
@@ -490,6 +490,7 @@ class ClientV2:
         stacklevel: int = 1,
     ) -> ProtocolOutcome:
 
+
         clean_pattern = CleanPattern.from_pattern(pattern)
         run_stream = self.stream_runs(clean_pattern, input_state, protocol, rng, stacklevel=stacklevel + 1)
         results_stream = delegate(run_stream, runner)  # This is a lazy iterator Iterator[TestOr[RunResult]]
@@ -535,9 +536,6 @@ class ClientV2:
     @staticmethod
     def generate_test_states(nodes: AbstractSet[int], stabilizer: PauliString) -> dict[Node, PlanarState]:
         return dict(zip(nodes, (Pauli(IXYZ_VALUES[pauli]).eigenstate() for pauli in stabilizer), strict=True))  # type: ignore[attr-defined]
-
-    def blind_states(self, secrets: SecretsV2, states_mapping: Mapping[Node, PlanarState]) -> dict[Node, Statevector]:
-        return {node: Statevector(secrets.blind_state(node, state)) for node, state in states_mapping.items()}
 
 
 @dataclass

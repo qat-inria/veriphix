@@ -7,6 +7,7 @@ The currently handled tasks are BQP (rVBQC) and Observable Estimation (without P
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import assert_never, override
+from enum import Enum, auto
 
 import numpy as np
 import numpy.typing as npt
@@ -21,6 +22,13 @@ from stim import PauliString
 type Observable = PauliString  # placeholder
 type Row = int
 type Col = int
+
+# class TestResult(Enum):
+#     Pass = auto()
+#     Fail = auto()
+#
+#     @staticmethod
+#     def from_bool() ->
 
 
 @dataclass(frozen=True)
