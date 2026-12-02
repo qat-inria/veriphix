@@ -105,7 +105,7 @@ class Secrets:
 
         The unblinded ``state`` is the secret-independent computation state (the
         input state for input nodes, ``|+>`` otherwise). The blinding applies, in
-        order, ``Z(theta) Z(r) X(a)`` on top of it: the ``X`` encryption ``a``
+        order, ``Z(theta) Z^r X^a`` on top of it: the ``X`` encryption ``a``
         (input nodes only), the ``Z`` one-time-pad ``r``, then the ``theta``
         Z-rotation.
 
