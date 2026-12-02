@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
 import json
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -7,7 +8,7 @@ from typing import TYPE_CHECKING
 import networkx as nx
 import numpy as np
 import pytest
-from graphix import BasicStates, Pattern
+from graphix import BasicStates, Circuit, Pattern
 from graphix._linalg import MatGF2
 from graphix.random_objects import rand_circuit
 from graphix.sim.statevec import StatevectorBackend
@@ -32,52 +33,10 @@ from veriphix.tasks import BQPComp
 
 if TYPE_CHECKING:
     from numpy.random import Generator
-
     from veriphix.strategies import Graph
 
 
 class TestProtocols:
-    @pytest.mark.parametrize("protocol_class", (FK12, RandomTraps))
-    def test_noiseless_all_protocols(
-        self, fx_rng: np.random.Generator, protocol_class: type[VerificationProtocol]
-    ) -> None:
-        nqubits = 3
-        depth = 5
-        circuit = rand_circuit(nqubits, depth, fx_rng)
-        pattern = circuit.transpile().pattern
-
-        protocol = protocol_class()
-        client = Client(pattern=pattern, protocol=protocol, rng=fx_rng)
-        canvas = client.sample_canvas(rng=fx_rng)
-        run_results = client.delegate_canvas(canvas=canvas, backend_cls=StatevectorBackend, rng=fx_rng)
-        decision, _, result_analysis = client.analyze_outcomes(canvas=canvas, outcomes=run_results)
-        assert decision
-        assert result_analysis.nr_failed_test_rounds == 0
-
-    @pytest.mark.parametrize("manual", (True, False))
-    def test_FK(self, fx_rng: np.random.Generator, manual: bool) -> None:
-        """
-        Tests that for a given circuit, we can indeed generate test runs from the graph coloring approach of FK
-        """
-        parser = OpenQASMParser()
-
-        def load_pattern_from_circuit(circuit_label: str) -> Pattern:
-            circuit = parser.parse_file(Path("tests/test_circuits") / circuit_label)
-            pattern = circuit.transpile().pattern
-            pattern.minimize_space()
-            return pattern
-
-        with Path("tests/test_circuits/table.json").open() as f:
-            table = json.load(f)
-            circuits = list(table.keys())
-        pattern = load_pattern_from_circuit(circuit_label=circuits[0])
-        # colors = veriphix.sampling_circuits.brickwork_state_transpiler.get_bipartite_coloring(pattern=pattern)
-
-        # fk_protocol = FK12(manual_colouring=colors) if manual else FK12()
-        fk_protocol = FK12()
-        client = Client(pattern=pattern, protocol=fk_protocol, rng=fx_rng)
-        assert fk_protocol.create_test_runs(client=client) != []
-
     def test_create_test_run_manual_fail(self, fx_rng: Generator) -> None:
         """testing not all qubits in the manual colouring"""
 
@@ -221,3 +180,27 @@ class TestStrategies:
         client = ClientV2()
         outcome = client.run_protocol(task.pattern, input_state, protocol, runner, fx_rng)
         assert task.decide(outcome, threshold=0)
+
+    @pytest.mark.parametrize("manual", (False, ))
+    def test_FK12(self, manual: bool) -> None:
+        parser = OpenQASMParser()
+
+        def load_pattern_from_circuit(circuit_label: str) -> Pattern:
+            circuit = parser.parse_file(Path("tests/test_circuits") / circuit_label)
+            pattern = circuit.transpile().pattern
+            return pattern.minimize_space()
+
+        with Path("tests/test_circuits/table.json").open() as f:
+            table = json.load(f)
+            circuits = list(table.keys())
+        pattern = load_pattern_from_circuit(circuit_label=circuits[0])
+        graph = pattern.to_opengraph().graph
+
+        colors: list[set[int]] = []
+        # TODO: compute manual coloring for pattern and assign it to colors
+        # Then parametrize `manual` as a tuple (True, False)
+        fk_strategy = FK12V2(manual_coloring=colors) if manual else FK12V2()
+        sampler = fk_strategy.build_sampler(graph)
+
+        assert len(sampler.tests) != 0
+        assert all(isinstance(test, Test) for test in sampler.tests)
