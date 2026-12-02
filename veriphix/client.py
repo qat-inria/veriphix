@@ -420,17 +420,15 @@ class TestMeasureMethod(BlindMeasureMethod):
 class ClientV2:
     secret_flags: SecretFlags = dataclasses.field(default_factory=SecretFlags)
 
-    # Maybe rename build_runnable
     def build_runnable(
         self,
         clean_pattern: CleanPattern,
-        states_mapping: Mapping[Node, State],
+        states_mapping: Mapping[Node, PlanarState],
         plan: MeasurementPlan,
         rng: Generator | None = None,
         *,
         stacklevel: int = 1,
     ) -> Runnable:
-        # We are standardizing every time we generate a run, we should store the open graph in clean_pattern
         secrets = SecretsV2.sample(
             clean_pattern.private.open_graph, self.secret_flags, rng=rng, stacklevel=stacklevel + 1
         )
@@ -511,7 +509,7 @@ class ClientV2:
                     test_rows[row] = test
 
             for col, node in enumerate(sorted_nodes):
-                outcome_table[row, col] = bool(result[node])
+                outcome_table[row, col] = bool(result.get(node, 0))  # If quantum output, store 0
 
         outcome_table = np.array(outcome_table).astype(np.bool)
         node_col_mapping = {node: idx for idx, node in enumerate(sorted_nodes)}
@@ -538,11 +536,8 @@ class ClientV2:
     def generate_test_states(nodes: AbstractSet[int], stabilizer: PauliString) -> dict[Node, PlanarState]:
         return dict(zip(nodes, (Pauli(IXYZ_VALUES[pauli]).eigenstate() for pauli in stabilizer), strict=True))  # type: ignore[attr-defined]
 
-    def blind_states(self, secrets: SecretsV2, states_mapping: Mapping[Node, State]) -> dict[Node, Statevector]:
-        # Should we have "blind_state" instead of "blind_qubit" ?
-        return {
-            node: Statevector(secrets.blind_qubit(node=node, state=state)) for node, state in states_mapping.items()
-        }
+    def blind_states(self, secrets: SecretsV2, states_mapping: Mapping[Node, PlanarState]) -> dict[Node, Statevector]:
+        return {node: Statevector(secrets.blind_state(node, state)) for node, state in states_mapping.items()}
 
 
 @dataclass
@@ -586,6 +581,8 @@ class CleanPattern:
 
         # [MUN]: This function only preserves the semantics of the pattern if the input pattern is standardized
         # because intermediate X,Z corrections are not propagated
+        #
+        # Since we need to standardiez pattern, we could use StandardizedPattern class
 
         for cmd in pattern:
             match cmd.kind:

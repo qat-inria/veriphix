@@ -85,7 +85,9 @@ class Task[_T: np.generic, _R: np.generic](ABC):  # noqa: UP049
                 trap_idx = [delegation_outcome.node_col_mapping[node] for node in trap]
                 outcomes = delegation_outcome.outcome_table[row, trap_idx]
                 trap_outcome = np.sum(outcomes) % 2 ^ (test.stabilizer.sign == -1)
-                trap_result[trap] = bool(trap_outcome)
+                trap_result[trap] = bool(
+                    trap_outcome
+                )  # True means the trap failed (to be verified) -> replace bool by a enum Success/Fail
             results[row] = test, trap_result
 
         return results

@@ -6,8 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from graphix.clifford import Clifford
-from graphix.fundamentals import Sign
-from graphix.measurements import BlochMeasurement, Measurement, toggle_outcome
+from graphix.measurements import BlochMeasurement, Measurement
 from graphix.simulator import MeasureMethod
 from typing_extensions import override
 
@@ -57,7 +56,7 @@ class ComputationMeasurements(MeasurementPlan):
 
     m_cmds: Mapping[MeasuredNode, Command.M]
 
-    @override
+    @override  # Maybe there's Graphix functionality to do this more abstractly
     def measurement(self, node: MeasuredNode, results: Mapping[Node, Outcome]) -> Measurement:
         m_cmd = self.m_cmds[node]
         measurement = m_cmd.measurement
@@ -107,11 +106,8 @@ class DelegateMeasureMethod(MeasureMethod):
     @override
     def describe_measurement(self, cmd: BaseM) -> BlochMeasurement:
         bloch = self.plan.measurement(cmd.node, self.results).to_bloch()
-        # Compensate the blinding inside the measurement angle: the `a` encryption
-        # flips the angle sign (it commutes the X Pauli through the measurement)
-        # and the `theta` encryption is added back.
-        phase = Sign.minus_if(cmd.node in self.secrets.a)
-        return BlochMeasurement(phase * bloch.angle + self.secrets.theta[cmd.node], bloch.plane)
+        blind_angle = self.secrets.blind_angle(cmd.node, bloch.angle)
+        return BlochMeasurement(blind_angle, bloch.plane)
 
     @override
     def measurement_outcome(self, node: int) -> Outcome:
@@ -123,6 +119,4 @@ class DelegateMeasureMethod(MeasureMethod):
         # decrypts it with `xor r xor a_N` before storing it. `r` is the
         # one-time-pad applied to every node and `a_N` is the X encryption
         # propagated from the neighbours' `a` secrets.
-        if node in self.secrets.decoding_r:
-            result = toggle_outcome(result)
-        self.results[node] = result
+        self.results[node] = self.secrets.decode_outcome(node, result)

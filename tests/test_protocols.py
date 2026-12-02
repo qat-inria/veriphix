@@ -205,9 +205,7 @@ class TestStrategies:
         assert isinstance(test.stabilizer, PauliString)
 
     @pytest.mark.parametrize("strategy", (FK12V2(), DummylessV2(), RandomTrapsV2()))
-    def test_all_strategies_noiseless(
-        self, fx_rng: np.random.Generator, strategy: VerificationStrategy
-    ) -> None:
+    def test_all_strategies_noiseless(self, fx_rng: np.random.Generator, strategy: VerificationStrategy) -> None:
         nqubits = 3
         depth = 5
         circuit = rand_circuit(nqubits, depth, fx_rng)

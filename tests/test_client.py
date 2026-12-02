@@ -14,9 +14,16 @@ from stim import PauliString
 from typing_extensions import override
 
 from veriphix.blinding import Secrets
-from veriphix.client import CleanPattern, Client, ClientMeasureMethod
+from veriphix.client import CleanPattern, Client, ClientMeasureMethod, ClientV2
+from veriphix.protocol import VerificationProtocol
+from veriphix.strategies import FK12V2
 from veriphix.verifying import ComputationRun
 
+from veriphix.blind import SecretFlags
+from veriphix.delegate import Runner
+
+
+from numpy.random import PCG64
 
 
 def test_clean_pattern(fx_rng: Generator) -> None:
@@ -48,29 +55,53 @@ def test_clean_pattern(fx_rng: Generator) -> None:
         else:
             assert clean_pattern.private.z_byproducts[cmd.node] == cmd.domain
 
-class TestClientV2:
 
-    def test_standardize(self, fx_rng: Generator) -> None:
-        """
-        Test to check that the Client-Server delegation works with standardized patterns
-        """
+def decode_quantum_output():
+    for node in self.output_nodes:
+        z_decoding, x_decoding = self.decode_output(node)
+        if z_decoding:
+            backend.correct_byproduct(Command.Z(node, set()))
+        if x_decoding:
+            backend.correct_byproduct(Command.X(node, set()))
+
+
+class TestClientV2:
+    def test_init_client(self) -> None:
+        client = ClientV2()
+        assert client.secret_flags == SecretFlags(a=True, r=True, theta=True)
+
+    @pytest.mark.parametrize(
+        "secret_flags",
+        [SecretFlags(a=False, r=False), SecretFlags(theta=False, r=False), SecretFlags(a=False, theta=False)],
+    )
+    @pytest.mark.parametrize("jumps", range(1, 5))
+    def test_one_secret_quantum_simulation(self, fx_bg: PCG64, secret_flags: SecretFlags, jumps: int) -> None:
+        """Test for equal output state when Client blinds the computation with only a secret ('r', 'a' or 'theta')."""
         nqubits = 2
-        depth = 2
-        circuit = rand_circuit(nqubits, depth, fx_rng)
+        depth = 1
+        rng = Generator(fx_bg.jumped(jumps))
+
+        circuit = rand_circuit(nqubits, depth, rng)
         pattern = circuit.transpile().pattern
         pattern.standardize()
 
-        states = [BasicStates.PLUS for _ in pattern.input_nodes]
+        input_state = [BasicStates.PLUS] * nqubits
 
-        secrets = Secrets(a=True, r=True, theta=True)
+        state_ref = circuit.simulate(input_state=input_state, rng=rng).state
 
-        client = Client(pattern=pattern, input_state=states, secrets=secrets, classical_output=True, rng=fx_rng)
-        ComputationRun(client).delegate(backend=StatevectorBackend(), rng=fx_rng)
-        # No assertion needed
+        server_factory = lambda: StatevectorBackend.with_capacity(max_qubits=pattern.max_space())
+        runner = Runner(server_factory, rng=rng)
+
+        strategy = FK12V2(pattern.to_opengraph().graph)
+        protocol = VerificationProtocol(n_comp=1, n_test=0, strategy=strategy)
+        client = ClientV2(secret_flags)
+        client.run_protocol(pattern, input_state, protocol, runner, rng)
+
+        assert runner._server is not None
+        assert runner._server.state.isclose(state_ref)
 
 
 class TestClient:
-
     def test_standardize(self, fx_rng: Generator) -> None:
         """
         Test to check that the Client-Server delegation works with standardized patterns

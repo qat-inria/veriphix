@@ -30,25 +30,26 @@ class Runnable:
     prepare_method: DelegatePrepareMethod
 
 
-@dataclass(frozen=True)
+@dataclass
 class Runner[StateT]:
     server_factory: Callable[[], Backend[StateT]]
     noise_model: NoiseModel | None = None
     rng: Generator | None = None
     stacklevel: int = 1
+    _server: Backend[StateT] | None = None  # For testing only
 
     def run(self, runnable: Runnable) -> RunResult:
-        server = self.server_factory()  # Every run we need a fresh backend
+        self._server = self.server_factory()  # Every run we need a fresh backend
 
         for input_node in runnable.public.input_nodes:
             # prepare_method.preparation_bank contains all blinded states (input and N commands)
             # It's a bit strange to access the blinded input states via the prepare method, since the blinding
             # happens is done by the client. I think the best would be to add a new field to Runnable containing the blinded input states (Client does the blinding, and input states are not in the preparation bank)
-            server.add_nodes(nodes=[input_node], data=runnable.prepare_method.preparation_bank[input_node])
+            self._server.add_nodes(nodes=[input_node], data=runnable.prepare_method.preparation_bank[input_node])
 
         sim = PatternSimulator(
-            backend=server,
-            pattern=runnable.public,
+            backend=self._server,
+            pattern=runnable.public,  # can we pass here a min_space pattern without breaking the protocol?
             prepare_method=runnable.prepare_method,
             measure_method=runnable.measure_method,
             noise_model=self.noise_model,
@@ -60,8 +61,8 @@ class Runner[StateT]:
 
 def delegate(run_stream: Iterator[TestOr[Runnable]], runner: Runner[StateT]) -> Iterator[TestOr[RunResult]]:
     for item in run_stream:
-        if isinstance(item, Runnable):
-            yield runner.run(item)
-        else:
-            run, test = item
-            yield runner.run(run), test
+        match item:
+            case Runnable():
+                yield runner.run(item)
+            case run, test:
+                yield runner.run(run), test

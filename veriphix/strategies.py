@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cached_property, reduce
 from operator import mul
-from typing import TYPE_CHECKING, Callable, override
+from typing import TYPE_CHECKING, override
 
 import networkx as nx
 import stim

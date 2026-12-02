@@ -7,7 +7,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 from graphix import OpenGraph, angle_to_rad
-from graphix.fundamentals import ANGLE_PI
+from graphix.fundamentals import ANGLE_PI, Sign
+from graphix.measurements import toggle_outcome
 from graphix.pauli import Pauli
 from graphix.rng import ensure_rng
 from graphix.sim.statevec import Statevector
@@ -15,9 +16,10 @@ from graphix.sim.statevec import Statevector
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from graphix.fundamentals import Angle
+    from graphix.fundamentals import Angle, ParameterizedAngle
+    from graphix.measurements import Outcome
     from graphix.opengraph import _AM_co
-    from graphix.states import State
+    from graphix.states import PlanarState
     from numpy.random import Generator
 
     from veriphix.client import InputNode, MeasuredNode, Node
@@ -94,13 +96,13 @@ class Secrets:
             The sampled secrets, with ``decoding_r`` precomputed.
         """
         rng = ensure_rng(rng, stacklevel=stacklevel + 1)
-        r = frozenset(node for node in og.graph.nodes if rng.integers(2)) if flags.r else frozenset()
-        a = frozenset(node for node in og.input_nodes if rng.integers(2)) if flags.a else frozenset()
+        r: frozenset[int] = frozenset(node for node in og.graph.nodes if rng.integers(2)) if flags.r else frozenset()
+        a: frozenset[int] = frozenset(node for node in og.input_nodes if rng.integers(2)) if flags.a else frozenset()
         theta = {node: rng.integers(8) * ANGLE_PI / 4 if flags.theta else 0 for node in og.measurements}
         a_neigh = frozenset(node for node in og.graph.nodes if sum(j in a for j in og.graph.neighbors(node)) % 2)
         return cls(r=r, a=a, theta=theta, decoding_r=r ^ a_neigh)
 
-    def blind_qubit(self, node: Node, state: State) -> Statevector:
+    def blind_state(self, node: Node, one_qubit_state: PlanarState) -> Statevector:  # type state as PlanarState
         """Apply the secret-dependent blinding to a single prepared qubit.
 
         The unblinded ``state`` is the secret-independent computation state (the
@@ -121,7 +123,7 @@ class Secrets:
         Statevector
             The blinded single-qubit state.
         """
-        sv = Statevector(data=state, nqubit=1)
+        sv = Statevector(data=one_qubit_state, nqubit=1)
         if node in self.a:
             sv.evolve_single(op=Pauli.X.matrix, qubit=0)
         if node in self.r:
@@ -129,3 +131,10 @@ class Secrets:
         if theta := self.theta.get(node):
             sv.evolve_single(op=np.diag([1, np.exp(1j * angle_to_rad(theta))]).astype(np.complex128), qubit=0)
         return sv
+
+    def blind_angle(self, node: Node, angle: ParameterizedAngle) -> ParameterizedAngle:
+        phase = Sign.minus_if(node in self.a)
+        return phase * angle + self.theta[node]
+
+    def decode_outcome(self, node: Node, outcome: Outcome) -> Outcome:
+        return toggle_outcome(outcome) if node in self.decoding_r else outcome
