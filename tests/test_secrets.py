@@ -3,16 +3,16 @@ from __future__ import annotations
 import itertools
 from typing import TYPE_CHECKING
 
-from graphix.sim import Statevector
 import networkx as nx
 import numpy as np
 import pytest
 from graphix import Measurement, OpenGraph
 from graphix.fundamentals import ANGLE_PI, Plane
+from graphix.sim import Statevector
 from graphix.states import PlanarState
-
-from veriphix.blind.secrets import SecretFlags, Secrets
 from numpy.random import PCG64, Generator
+
+from veriphix.secrets import SecretFlags, Secrets
 
 if TYPE_CHECKING:
     from graphix.fundamentals import Angle
@@ -80,7 +80,7 @@ def test_blind_qubit_is_compensated(fx_rng: Generator, a: bool, r: bool, theta: 
     state = PlanarState(Plane.XY, fx_rng.uniform(0, 2))
     phi = fx_rng.uniform(0, 2)
 
-    blinded = secrets.blind_qubit(node, state)
+    blinded = secrets.blind_state(node, state)
     delta = (-phi if a else phi) + theta
     p_plus_blinded = xy_plus(delta).fidelity(blinded)
     p_plus_decoded = 1 - p_plus_blinded if r else p_plus_blinded

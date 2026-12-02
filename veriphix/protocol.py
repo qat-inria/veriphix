@@ -67,6 +67,7 @@ class VerificationProtocol:
             rounds, in random order.
         """
         rng = ensure_rng(stacklevel=stacklevel + 1)
+        rng = ensure_rng(rng, stacklevel=stacklevel + 1)
         rounds = [Round.Computation] * self.n_comp + [Round.Test] * self.n_test
         rng.shuffle(rounds)
         return rounds

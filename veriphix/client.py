@@ -19,20 +19,22 @@ from graphix.simulator import MeasureMethod, PrepareMethod
 from graphix.states import BasicStates, State
 from typing_extensions import override
 
-from veriphix.blind import (
+from veriphix.blinding import SecretDatas, Secrets
+from veriphix.delegate import (
     ComputationMeasurements,
     DelegateMeasureMethod,
     DelegatePrepareMethod,
     FixedMeasurements,
-    SecretFlags,
+    Runnable,
+    Runner,
+    delegate,
 )
-from veriphix.blind import Secrets as SecretsV2
-from veriphix.blinding import SecretDatas, Secrets
-from veriphix.delegate import Runnable, Runner, delegate
 from veriphix.malicious_noise_model import MaliciousNoiseModel
 from veriphix.protocol import Round, TestOr
 from veriphix.protocol import VerificationProtocol as VerificationProtocolV2
 from veriphix.protocols import FK12, VerificationProtocol
+from veriphix.secrets import SecretFlags
+from veriphix.secrets import Secrets as SecretsV2
 from veriphix.strategies import get_graph_clifford_structure
 from veriphix.tasks import ProtocolOutcome
 from veriphix.verifying import ComputationRun, ResultAnalysis, Run, RunResult, TrappifiedSchemeParameters
@@ -50,7 +52,7 @@ if TYPE_CHECKING:
     from numpy.random import Generator
     from stim import PauliString
 
-    from veriphix.blind.measure import MeasurementPlan
+    from veriphix.delegate.measure import MeasurementPlan
 
     _StateT = TypeVar("_StateT")
     type Node = int
@@ -418,19 +420,50 @@ class TestMeasureMethod(BlindMeasureMethod):
 
 @dataclass(frozen=True)
 class ClientV2:
+    """Client of a delegated, verifiable MBQC protocol.
+
+    The Client blinds each run with freshly sampled secrets and interleaves
+    computation and test rounds according to a verification protocol.
+
+    Attributes
+    ----------
+    secret_flags : SecretFlags
+        Which blinding secrets are sampled for each run.
+    """
+
     secret_flags: SecretFlags = dataclasses.field(default_factory=SecretFlags)
 
-    # Maybe rename build_runnable
     def build_runnable(
         self,
         clean_pattern: CleanPattern,
-        states_mapping: Mapping[Node, State],
+        states_mapping: Mapping[Node, PlanarState],
         plan: MeasurementPlan,
         rng: Generator | None = None,
         *,
         stacklevel: int = 1,
     ) -> Runnable:
-        # We are standardizing every time we generate a run, we should store the open graph in clean_pattern
+        """Build a blinded run (computation or test) from unblinded states and measurements.
+
+        New secrets are sampled at every call, so that distinct runs are blinded independently.
+
+        Parameters
+        ----------
+        clean_pattern : CleanPattern
+            The pattern to run.
+        states_mapping : Mapping[Node, PlanarState]
+            The unblinded state of every node, including inputs.
+        plan : MeasurementPlan
+            The unblinded measurements of the run.
+        rng : Generator, optional
+            Random number generator used to sample the secrets.
+        stacklevel : int, optional
+            Stack level for the warning emitted when ``rng`` is ``None``.
+
+        Returns
+        -------
+        Runnable
+            The blinded run. Input nodes are not yet added to any backend.
+        """
         secrets = SecretsV2.sample(
             clean_pattern.private.open_graph, self.secret_flags, rng=rng, stacklevel=stacklevel + 1
         )
@@ -438,7 +471,7 @@ class ClientV2:
         measure_method = DelegateMeasureMethod(secrets, plan)
 
         # states_mapping maps a blinded state to ALL nodes, inputs and ancillas
-        preparation_bank = self.blind_states(secrets, states_mapping)
+        preparation_bank = secrets.blind_state_mapping(states_mapping)
         prepare_method = DelegatePrepareMethod(preparation_bank)
 
         # At this stage, input nodes have not been addded the backend, but the prepare method has the capability to do so.
@@ -454,6 +487,30 @@ class ClientV2:
         *,
         stacklevel: int = 1,
     ) -> Iterator[TestOr[Runnable]]:
+        """Lazily generate the blinded runs of a protocol, in random order.
+
+        Computation rounds run the pattern on ``input_state``. Test rounds prepare
+        the eigenstates of the stabilizer of a test sampled from the protocol's
+        strategy, measure every node in the ``X`` basis, and are paired with their test.
+
+        Parameters
+        ----------
+        clean_pattern : CleanPattern
+            The pattern to run.
+        input_state : Sequence[PlanarState]
+            The state of each input node in computation rounds.
+        protocol : VerificationProtocol
+            The number of computation and test rounds, and the test strategy.
+        rng : Generator, optional
+            Random number generator used for round order, tests and secrets.
+        stacklevel : int, optional
+            Stack level for the warning emitted when ``rng`` is ``None``.
+
+        Yields
+        ------
+        TestOr[Runnable]
+            A computation run, or a test run paired with its test.
+        """
         # Add support for input_state = None
 
         computation_states_mapping = ClientV2.generate_computation_states(clean_pattern.public, input_state)
@@ -484,13 +541,49 @@ class ClientV2:
     def run_protocol(
         self,
         pattern: Pattern,
-        input_state: Sequence[PlanarState],
+        input_state: Sequence[PlanarState] | None,
         protocol: VerificationProtocolV2,
         runner: Runner[_StateT],
         rng: Generator | None = None,
         *,
         stacklevel: int = 1,
     ) -> ProtocolOutcome:
+        """Delegate all rounds of a protocol and collect their decoded outcomes.
+
+        Parameters
+        ----------
+        pattern : Pattern
+            The pattern to run.
+        input_state : Sequence[PlanarState] | None
+            The state of each input node in computation rounds. Defaults to ``|+>`` on every input.
+        protocol : VerificationProtocol
+            The number of computation and test rounds, and the test strategy.
+        runner : Runner
+            Executes each run on the Server.
+        rng : Generator, optional
+            Random number generator used for round order, tests and secrets.
+        stacklevel : int, optional
+            Stack level for the warning emitted when ``rng`` is ``None``.
+
+        Returns
+        -------
+        ProtocolOutcome
+            The outcome table, with one row per round and one column per node
+            (``0`` for unmeasured nodes), and the test of each test row.
+
+        Raises
+        ------
+        ValueError
+            If the number of input states differs from the number of input nodes.
+        """
+        n_inputs = len(pattern.input_nodes)
+
+        if input_state is None:
+            input_state = [BasicStates.PLUS] * n_inputs
+        elif len(input_state) != n_inputs:
+            raise ValueError(
+                f"Number of input states ({len(input_state)}) must be equal to the number of pattern input's ({n_inputs})"
+            )
 
         clean_pattern = CleanPattern.from_pattern(pattern)
         run_stream = self.stream_runs(clean_pattern, input_state, protocol, rng, stacklevel=stacklevel + 1)
@@ -511,7 +604,7 @@ class ClientV2:
                     test_rows[row] = test
 
             for col, node in enumerate(sorted_nodes):
-                outcome_table[row, col] = bool(result[node])
+                outcome_table[row, col] = bool(result.get(node, 0))  # If quantum output, store 0
 
         outcome_table = np.array(outcome_table).astype(np.bool)
         node_col_mapping = {node: idx for idx, node in enumerate(sorted_nodes)}
@@ -520,14 +613,23 @@ class ClientV2:
 
     @staticmethod
     def generate_computation_states(public: Pattern, input_state: Sequence[PlanarState]) -> dict[Node, PlanarState]:
-        """Return the (unblinded) state in which each node is prepared.
+        """Return the unblinded state of each node in a computation round.
 
-        These states do not depend on the secrets: input nodes are prepared in
-        the specific input state desired by the Client, and every other node is
-        prepared in ``|+>`` by default. Because they are secret-independent, the
-        computation states never need to be refreshed; the secret-dependent
-        blinding is applied separately at the blindness level (see
-        :meth:`SecretDatas.blind_qubit`).
+        Input nodes are prepared in ``input_state`` and every other node in ``|+>``.
+        These states are independent of the secrets, which are applied by
+        :meth:`Secrets.blind_state`.
+
+        Parameters
+        ----------
+        public : Pattern
+            The public pattern.
+        input_state : Sequence[PlanarState]
+            The state of each input node, in the order of ``public.input_nodes``.
+
+        Returns
+        -------
+        dict[Node, PlanarState]
+            The unblinded state of every node.
         """
         states_mapping = dict(zip(public.input_nodes, input_state, strict=True))
         states_mapping.update((node, BasicStates.PLUS) for node in public.nodes() if node not in states_mapping)
@@ -536,13 +638,23 @@ class ClientV2:
 
     @staticmethod
     def generate_test_states(nodes: AbstractSet[int], stabilizer: PauliString) -> dict[Node, PlanarState]:
-        return dict(zip(nodes, (Pauli(IXYZ_VALUES[pauli]).eigenstate() for pauli in stabilizer), strict=True))  # type: ignore[attr-defined]
+        """Return the unblinded state of each node in a test round.
 
-    def blind_states(self, secrets: SecretsV2, states_mapping: Mapping[Node, State]) -> dict[Node, Statevector]:
-        # Should we have "blind_state" instead of "blind_qubit" ?
-        return {
-            node: Statevector(secrets.blind_qubit(node=node, state=state)) for node, state in states_mapping.items()
-        }
+        Each node is prepared in the ``+1`` eigenstate of its Pauli in ``stabilizer``.
+
+        Parameters
+        ----------
+        nodes : AbstractSet[int]
+            The nodes of the pattern.
+        stabilizer : PauliString
+            The stabilizer of the test, indexed by node.
+
+        Returns
+        -------
+        dict[Node, PlanarState]
+            The unblinded state of every node.
+        """
+        return dict(zip(nodes, (Pauli(IXYZ_VALUES[pauli]).eigenstate() for pauli in stabilizer), strict=True))  # type: ignore[attr-defined]
 
 
 @dataclass
@@ -602,4 +714,5 @@ class CleanPattern:
                 case _:
                     public.add(cmd)
 
+        public.reorder_output_nodes(pattern.output_nodes)
         return CleanPattern(public, private)
