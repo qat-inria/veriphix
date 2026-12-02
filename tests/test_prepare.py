@@ -8,7 +8,7 @@ from graphix.states import BasicStates, PlanarState
 from veriphix.delegate import DelegatePrepareMethod
 
 class TestPrepare:
-    @pytest.mark.parameterize("state", [BasicStates.ZERO, BasicStates.MINUS, BasicStates.PLUS_I])
+    @pytest.mark.parametrize("state", [BasicStates.ZERO, BasicStates.MINUS, BasicStates.PLUS_I])
     def test_prepare(self, state: PlanarState) -> None:
         """Test that the node is prepared in its state from the bank and not in the state of the command."""
         bank = {0: Statevector(data=state, nqubit=1)}

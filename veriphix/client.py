@@ -6,7 +6,7 @@ from math import ceil
 from typing import TYPE_CHECKING, assert_never, cast
 
 import numpy as np
-from graphix import OpenGraph, Plane
+from graphix import OpenGraph, Plane, StandardizedPattern
 from graphix.clifford import Clifford
 from graphix.command import BaseCommand, BaseM, BaseN, Command, CommandKind
 from graphix.fundamentals import IXYZ_VALUES
@@ -553,9 +553,9 @@ class PrivateData:
     """The extracted private information from an MBQC pattern - a mapping of measured nodes to the measurement,
     and two mappings of output nodes to domains representing the pattern's X and Z correction functions."""
 
-    measurements: dict[MeasuredNode, Command.M]
-    x_byproducts: dict[OutputNode, Domain]
-    z_byproducts: dict[OutputNode, Domain]
+    measurements: Mapping[MeasuredNode, Command.M]
+    x_byproducts: Mapping[OutputNode, Domain]
+    z_byproducts: Mapping[OutputNode, Domain]
     open_graph: OpenGraph[Measurement]
 
 
@@ -582,35 +582,27 @@ class CleanPattern:
             A data structure containing the extracted information as an attribute called `private` and the
             "cleaned" pattern as `public`.
         """
+        # We standardize the pattern to incorporate all intermediate correction commands into the measurements.
+        std_pattern = StandardizedPattern.from_pattern(pattern)
+
+        # The resulting by-product mappings describe the remaining corrections on the output nodes only.
+        private = PrivateData(
+            measurements={cmd.node: cmd for cmd in std_pattern.m_list},
+            x_byproducts=std_pattern.x_dict,
+            z_byproducts=std_pattern.z_dict,
+            open_graph=std_pattern.to_opengraph(),
+        )
+
         public = Pattern(pattern.input_nodes)
-        measurements = {}
-        x_byproducts = {}
-        z_byproducts = {}
-
-        # [MUN]: This function only preserves the semantics of the pattern if the input pattern is standardized
-        # because intermediate X,Z corrections are not propagated
-        #
-        # Since we need to standardiez pattern, we could use StandardizedPattern class
-
-        for cmd in pattern:
+        # We output a space-optimal pattern with the given measurement order, and safely remove the correction commands
+        # and information about the measurements as they have been stored in the PrivateData object
+        for cmd in std_pattern.to_space_optimal_pattern():
             match cmd.kind:
-                # The following replicates the combined action of the methods `get_byproduct_db`
-                # and `remove_flow`, wherein all X and Z commands are excluded from the new pattern,
-                # but the by-products are extracted only if they apply to output nodes.
-                # To be discussed why we do not extract corrections on non-output nodes.
-                case CommandKind.Z:
-                    if cmd.node in pattern.output_nodes:
-                        z_byproducts[cmd.node] = frozenset(cmd.domain)
-                case CommandKind.X:
-                    if cmd.node in pattern.output_nodes:
-                        x_byproducts[cmd.node] = frozenset(cmd.domain)
+                case CommandKind.Z | CommandKind.X:
+                    continue
                 case CommandKind.M:
-                    measurements[cmd.node] = cmd
                     public.add(cast("CommandType", BaseM(node=cmd.node)))
                 case _:
                     public.add(cmd)
-
-        public.reorder_output_nodes(pattern.output_nodes)
-        private = PrivateData(measurements, x_byproducts, z_byproducts, pattern.to_opengraph())
 
         return CleanPattern(public, private)
