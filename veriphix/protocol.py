@@ -19,7 +19,7 @@ type TestOr[_R] = _R | tuple[_R, Test]
 
 
 class Round(Enum):
-    """Type of round in a verification protocol run.
+    """Type of round in a verification protocol.
 
     Each round is either a computation round or a test round.
     """
@@ -32,8 +32,8 @@ class Round(Enum):
 class VerificationProtocol:
     """A verification protocol.
 
-    Splits a protocol run into computation and test rounds and holds
-    the strategy used to generate each test.
+    Specifies the number of computation and test rounds to be
+    executed and holds verification strategy to be used.
 
     Attributes
     ----------
@@ -42,7 +42,7 @@ class VerificationProtocol:
     n_test : int
         Number of test rounds.
     strategy : VerificationStrategy
-        Strategy used to build the test sampler.
+        Strategy used to generate tests.
     """
 
     n_comp: int
