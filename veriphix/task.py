@@ -6,46 +6,16 @@ The available tasks are BQP decision problems (rVBQC) and observable estimation
 """
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
-from typing import assert_never, override
+from typing import override
 
 import numpy as np
 import numpy.typing as npt
 from graphix import Command, Pattern, PauliMeasurement
-
-from veriphix.verify.strategy import Test
-
-type Node = int
-
 from stim import PauliString
 
+from veriphix.verify.protocol import ProtocolOutcome
+
 type Observable = PauliString  # placeholder
-type Row = int
-type Col = int
-
-
-@dataclass(frozen=True)
-class ProtocolOutcome:
-    """Decoded outcomes of all rounds of a protocol.
-
-    Attributes
-    ----------
-    outcome_table : npt.NDArray[np.bool]
-        Outcomes with one row per round and one column per node.
-    test_rows : dict[Row, Test]
-        The test of each test round, indexed by row.
-    node_col_mapping : dict[Node, Col]
-        The column of each node in ``outcome_table``.
-    """
-
-    outcome_table: npt.NDArray[np.bool]
-    test_rows: dict[Row, Test]
-    node_col_mapping: dict[Node, Col]
-
-    @property
-    def nrows(self) -> int:
-        """Number of rounds."""
-        return len(self.outcome_table)
 
 
 class Task[_T: np.generic, _R: np.generic](ABC):  # noqa: UP049
@@ -280,21 +250,14 @@ def preprocess_pattern(pattern: Pattern, observable: PauliString) -> tuple[Patte
 
     # The order of Paulis in `observable` matches the order of `pattern.output_nodes`
 
-    for onode, pauli in zip(pattern.output_nodes, observable, strict=True):
-        if pauli in {1, 2, 3}:
-            match pauli:
-                case 1:  # X
-                    measurement = PauliMeasurement.X
-                case 2:  # Y
-                    measurement = PauliMeasurement.Y
-                case 3:  # Z
-                    measurement = PauliMeasurement.Z
-                case _:
-                    assert_never(pauli)
-            output_nodes.append(onode)
-        else:
-            measurement = PauliMeasurement.X
+    # stim encodes Paulis as 0 = I, 1 = X, 2 = Y, 3 = Z
+    pauli_measurements = {1: PauliMeasurement.X, 2: PauliMeasurement.Y, 3: PauliMeasurement.Z}
+    paulis = [observable[k] for k in range(len(observable))]  # stim's stub does not declare `PauliString.__iter__`
 
+    for onode, pauli in zip(pattern.output_nodes, paulis, strict=True):
+        if pauli in pauli_measurements:
+            output_nodes.append(onode)
+        measurement = pauli_measurements.get(pauli, PauliMeasurement.X)
         classical_pattern.add(Command.M(node=onode, measurement=measurement))
 
     return classical_pattern, output_nodes
