@@ -16,13 +16,13 @@ from stim import PauliString
 
 from veriphix.client import ClientV2
 from veriphix.delegate import Runner
-from veriphix.protocol import VerificationProtocol as VerificationProtocolV2
+from veriphix.protocol import VerificationProtocol
 from veriphix.strategies import (
-    FK12V2,
-    DummylessV2,
+    FK12,
+    Dummyless,
     EnumeratedTestSampler,
     RandomTestSampler,
-    RandomTrapsV2,
+    RandomTraps,
     Test,
     VerificationStrategy,
 )
@@ -35,7 +35,7 @@ if TYPE_CHECKING:
 
 
 class TestStrategies:
-    @pytest.mark.parametrize("strategy", (FK12V2(), DummylessV2()))
+    @pytest.mark.parametrize("strategy", (FK12(), Dummyless()))
     def test_enumerated_test_workflow(self, fx_rng: Generator, strategy: VerificationStrategy) -> None:
         nqubits = 3
         depth = 5
@@ -56,7 +56,7 @@ class TestStrategies:
         circuit = rand_circuit(nqubits, depth, fx_rng)
         graph: Graph = circuit.transpile().pattern.to_opengraph().graph
 
-        strategy: VerificationStrategy = RandomTrapsV2()
+        strategy: VerificationStrategy = RandomTraps()
         sampler = strategy.build_sampler(graph)
         assert isinstance(sampler, RandomTestSampler)
 
@@ -64,7 +64,7 @@ class TestStrategies:
         assert isinstance(test, Test)
         assert isinstance(test.stabilizer, PauliString)
 
-    @pytest.mark.parametrize("strategy", (FK12V2(), DummylessV2(), RandomTrapsV2()))
+    @pytest.mark.parametrize("strategy", (FK12(), Dummyless(), RandomTraps()))
     def test_all_strategies_noiseless(self, fx_rng: Generator, strategy: VerificationStrategy) -> None:
         nqubits = 3
         depth = 5
@@ -72,7 +72,7 @@ class TestStrategies:
         pattern = circuit.transpile().pattern
 
         task = BQPComp(pattern, index=0)
-        protocol = VerificationProtocolV2(n_comp=20, n_test=20, strategy=strategy)
+        protocol = VerificationProtocol(n_comp=20, n_test=20, strategy=strategy)
         runner = Runner(server_factory=StatevectorBackend, noise_model=None, rng=fx_rng)
         input_state = [BasicStates.PLUS for _ in pattern.input_nodes]
 
@@ -98,7 +98,7 @@ class TestStrategies:
         colors: list[set[int]] = []
         # TODO: compute manual coloring for pattern and assign it to colors
         # Then parametrize `manual` as a tuple (True, False)
-        fk_strategy = FK12V2(manual_coloring=colors) if manual else FK12V2()
+        fk_strategy = FK12(manual_coloring=colors) if manual else FK12()
         sampler = fk_strategy.build_sampler(graph)
 
         assert len(sampler.tests) != 0
@@ -112,10 +112,10 @@ class TestStrategies:
         graph = pattern.to_opengraph().graph
         nodes = graph.nodes
 
-        # First coloring should fail it does not include all nodes in the graph
-        strategy1 = FK12V2(manual_coloring=[{0}, set()])
+        # First coloring should fail as it does not include all nodes in the graph
+        strategy1 = FK12(manual_coloring=[{0}, set()])
         # Second coloring should fail as nodes belong to multiple colors
-        strategy2 = FK12V2(manual_coloring=[set(nodes), {next(iter(nodes))}])
+        strategy2 = FK12(manual_coloring=[set(nodes), {next(iter(nodes))}])
 
         for strat in (strategy1, strategy2):
             with pytest.raises(ValueError):
@@ -128,17 +128,14 @@ class TestStrategies:
         pattern = circuit.transpile().pattern
         graph = pattern.to_opengraph().graph
 
-        # secrets = Secrets(r=True, a=True, theta=True)
-        strategy = DummylessV2()
-        # protocol = VerificationProtocolV2(n_comp=20, n_test=20, strategy=strategy)
-
+        strategy = Dummyless()
         sampler = strategy.build_sampler(graph)
         stabilizers = [test.stabilizer for test in sampler.tests]
         assert len(stabilizers) != 0, "No tests generated"
 
         # Each stabilizer must be a tensor product of I, X, Y only (no Z)
         for stab in stabilizers:
-            assert stab.pauli_indices("X") == [], f"Stabilizer contains Z: {stab}"
+            assert stab.pauli_indices("Z") == [], f"Stabilizer contains Z: {stab}"
 
         # Linear independence over F2: represent each stabilizer as a 2n binary row vector
         # (X-component || Z-component), stack into MatGF2, check rank == |V|-1.

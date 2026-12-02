@@ -223,7 +223,7 @@ class EnumeratedTestSampler(TestSampler):
     All possible tests are enumerated upfront and stored in memory.
     Sampling is then a uniform random choice from this list. This is
     suitable for strategies where the total number of tests is
-    manageable (e.g. :class:`FK12V2`, :class:`DummylessV2`).
+    manageable (e.g. :class:`FK12`, :class:`Dummyless`).
 
     Attributes
     ----------
@@ -262,7 +262,7 @@ class RandomTestSampler(TestSampler):
     selecting a non-empty random subset of the graph's nodes as a
     single multi-qubit trap. This avoids pre-computing an exponential
     number of tests and is suitable for protocols with no fixed test
-    enumeration (e.g. :class:`RandomTrapsV2`).
+    enumeration (e.g. :class:`RandomTraps`).
 
     Attributes
     ----------
@@ -466,7 +466,7 @@ class VerificationStrategy(ABC):
 
 
 @dataclass
-class DummylessV2(VerificationStrategy):
+class Dummyless(VerificationStrategy):
     """Dummyless verification strategy using graph stabilizer generators.
 
     Constructs a test for each generator in the stabilizer group
@@ -543,7 +543,7 @@ class DummylessV2(VerificationStrategy):
 
 
 @dataclass
-class FK12V2(VerificationStrategy):
+class FK12(VerificationStrategy):
     """Graph colouring verification strategy according to [FK12].
 
     A test (or "Trappified Canvas") is associated with each color in
@@ -639,7 +639,7 @@ class FK12V2(VerificationStrategy):
 
 
 @dataclass
-class RandomTrapsV2(VerificationStrategy):
+class RandomTraps(VerificationStrategy):
     """Random trap verification strategy.
 
     Each test consists of a single random multi-qubit trap, generated
