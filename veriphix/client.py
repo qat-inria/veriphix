@@ -460,7 +460,8 @@ class ClientV2:
         computation_plan = ComputationMeasurements(clean_pattern.private.measurements)
         test_plan = FixedMeasurements()  # Traps are checked in the X basis
         nodes = clean_pattern.public.nodes()
-        sampler = protocol.strategy.build_sampler()
+        graph = clean_pattern.private.open_graph.graph
+        sampler = protocol.strategy.build_sampler(graph)
 
         for r in protocol.shuffle_rounds(rng, stacklevel=stacklevel + 1):
             match r:

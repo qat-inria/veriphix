@@ -175,15 +175,14 @@ class TestProtocols:
 
 
 class TestStrategies:
-    @pytest.mark.parametrize("strategy_cls", (FK12V2, DummylessV2))
-    def test_enumerated_test_workflow(self, fx_rng: Generator, strategy_cls: type[VerificationStrategy]) -> None:
+    @pytest.mark.parametrize("strategy", (FK12V2(), DummylessV2()))
+    def test_enumerated_test_workflow(self, fx_rng: Generator, strategy: VerificationStrategy) -> None:
         nqubits = 3
         depth = 5
         circuit = rand_circuit(nqubits, depth, fx_rng)
         graph: Graph = circuit.transpile().pattern.to_opengraph().graph
 
-        strategy: VerificationStrategy = strategy_cls(graph)
-        sampler = strategy.build_sampler()
+        sampler = strategy.build_sampler(graph)
         assert isinstance(sampler, EnumeratedTestSampler)
         assert all(isinstance(test, Test) for test in sampler.tests)
 
@@ -197,17 +196,17 @@ class TestStrategies:
         circuit = rand_circuit(nqubits, depth, fx_rng)
         graph: Graph = circuit.transpile().pattern.to_opengraph().graph
 
-        strategy: VerificationStrategy = RandomTrapsV2(graph)
-        sampler = strategy.build_sampler()
+        strategy: VerificationStrategy = RandomTrapsV2()
+        sampler = strategy.build_sampler(graph)
         assert isinstance(sampler, RandomTestSampler)
 
         test = sampler.sample_test(fx_rng)
         assert isinstance(test, Test)
         assert isinstance(test.stabilizer, PauliString)
 
-    @pytest.mark.parametrize("strategy_cls", (FK12V2, DummylessV2, RandomTrapsV2))
+    @pytest.mark.parametrize("strategy", (FK12V2(), DummylessV2(), RandomTrapsV2()))
     def test_all_strategies_noiseless(
-        self, fx_rng: np.random.Generator, strategy_cls: type[VerificationStrategy]
+        self, fx_rng: np.random.Generator, strategy: VerificationStrategy
     ) -> None:
         nqubits = 3
         depth = 5
@@ -215,8 +214,6 @@ class TestStrategies:
         pattern = circuit.transpile().pattern
 
         task = BQPComp(pattern, index=0)
-        graph = task.pattern.to_opengraph().graph
-        strategy = strategy_cls(graph)
         protocol = VerificationProtocolV2(n_comp=20, n_test=20, strategy=strategy)
         runner = Runner(server_factory=StatevectorBackend, noise_model=None, rng=fx_rng)
         input_state = [BasicStates.PLUS for _ in pattern.input_nodes]

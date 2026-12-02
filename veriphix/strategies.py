@@ -1,18 +1,17 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections import deque
 from dataclasses import dataclass, field
 from functools import cached_property, reduce
 from operator import mul
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING, Callable, override
 
 import networkx as nx
 import stim
 from graphix.fundamentals import Axis
 from graphix.rng import ensure_rng
 from stim import PauliString
-
-from veriphix.protocols import GraphStabilizer, OddPairGeneratorFn, odd_pair_generators_bfs
 
 type Trap = frozenset[int]
 type Node = int
@@ -131,14 +130,97 @@ class RandomTestSampler(TestSampler):
         return Test(graph=self.graph, traps=frozenset({random_nodes}))
 
 
-@dataclass
+class GraphStabilizer:
+    def __init__(self, node_indices: set[int], string: PauliString) -> None:
+        self.node_indices = node_indices
+        self.string = string
+
+    def __mul__(self, other: GraphStabilizer) -> GraphStabilizer:
+        return GraphStabilizer(
+            node_indices=self.node_indices ^ other.node_indices,
+            string=self.string * other.string,
+        )
+
+
+# One way of searching for a pair of odd-degree nodes connected by even-degree nodes
+def odd_pair_generators_bfs(
+    graph: Graph,
+    stabdict: dict[int, GraphStabilizer],
+    rfull: GraphStabilizer,
+) -> list[GraphStabilizer]:
+    """Find R\\(u,w) generators for all pairs of odd-degree nodes using a BFS spanning tree.
+
+    Builds a spanning tree of odd-degree nodes by doing BFS over the whole graph.
+    Even-degree nodes are traversed transparently; each time the BFS reaches a new
+    odd-degree node w from a current odd-degree source src, the path src→…→w (whose
+    interior nodes are all even-degree by BFS construction) defines one generator
+    R\\(src,w) = Rfull x S_src x … x S_w.
+
+    Produces exactly |odd|-1 generators per connected component, i.e. one per edge of
+    the spanning tree of odd-degree nodes. Time complexity: O(|V| + |E|).
+
+    Parameters
+    ----------
+    graph : nx.Graph
+        The resource graph.
+    stabdict : dict[int, GraphStabilizer]
+        Per-node canonical stabilizers S_v.
+    rfull : GraphStabilizer
+        Product of all S_v (Rfull).
+
+    Returns
+    -------
+    list[GraphStabilizer]
+        The R\\(u,w) generators, one per spanning-tree edge of odd-degree nodes.
+    """
+    odd_nodes_set = {v for v, degree in graph.degree if degree % 2 == 1}
+    visited: set[int] = set()
+    pred: dict[int, int] = {}
+    odd_source: dict[int, int] = {}
+    generators: list[GraphStabilizer] = []
+
+    for start in odd_nodes_set:
+        if start in visited:
+            continue
+        visited.add(start)
+        odd_source[start] = start
+        queue: deque[int] = deque([start])
+        while queue:
+            u = queue.popleft()
+            for w in graph.neighbors(u):
+                if w in visited:
+                    continue
+                pred[w] = u
+                visited.add(w)
+                queue.append(w)
+                if w in odd_nodes_set:
+                    odd_source[w] = w
+                    src = odd_source[u]
+                    path: list[int] = []
+                    node: int = w
+                    while node != src:
+                        path.append(node)
+                        node = pred[node]
+                    path.append(src)
+                    path.reverse()
+                    generators.append(reduce(mul, (stabdict[v] for v in path), rfull))
+                else:
+                    odd_source[w] = odd_source[u]
+
+    return generators
+
+
+type OddPairGeneratorFn = Callable[
+    [Graph, dict[int, GraphStabilizer], GraphStabilizer],
+    list[GraphStabilizer],
+]
+
+
 class VerificationStrategy(ABC):
     """Base class for verification strategies."""
 
-    graph: Graph
-
     @abstractmethod
-    def build_sampler(self) -> TestSampler:
+    def build_sampler(self, graph: Graph) -> TestSampler:
         pass
 
 
@@ -147,30 +229,30 @@ class DummylessV2(VerificationStrategy):
     odd_pair_generator: OddPairGeneratorFn = odd_pair_generators_bfs
 
     @override
-    def build_sampler(self) -> EnumeratedTestSampler:
+    def build_sampler(self, graph: Graph) -> EnumeratedTestSampler:
         # Step 1: build per-node GraphStabilizers (dict keyed by node id)
         stabdict: dict[int, GraphStabilizer] = {
             node: GraphStabilizer(
                 node_indices={node},
-                string=build_stabilizer(traps=frozenset({frozenset({node})}), graph=self.graph),
+                string=build_stabilizer(traps=frozenset({frozenset({node})}), graph=graph),
             )
-            for node in self.graph.nodes
+            for node in graph.nodes
         }
 
         # Step 2: Rfull = product of all S_v
-        n_qubits = len(self.graph.nodes)
+        n_qubits = len(graph.nodes)
         identity = GraphStabilizer(node_indices=set(), string=stim.PauliString(n_qubits))
         rfull: GraphStabilizer = reduce(mul, stabdict.values(), identity)
 
         # (removing S_v leaves I at v and flips Z count on its neighbours — stays in I/X/Y)
         # Step 3a: for each even-degree node v, R\v = Rfull * S_v
-        generators: list[GraphStabilizer] = [rfull * stabdict[v] for v, degree in self.graph.degree if degree % 2 == 0]
+        generators: list[GraphStabilizer] = [rfull * stabdict[v] for v, degree in graph.degree if degree % 2 == 0]
 
         # Step 3b: one R\(u,w) generator per odd-degree node pair
-        generators.extend(self.odd_pair_generator(self.graph, stabdict, rfull))
+        generators.extend(self.odd_pair_generator(graph, stabdict, rfull))
 
         # Step 4: create tests — each generator's node_indices form one multi-qubit trap
-        tests: list[Test] = [Test(graph=self.graph, traps=frozenset({frozenset(gs.node_indices)})) for gs in generators]
+        tests: list[Test] = [Test(graph=graph, traps=frozenset({frozenset(gs.node_indices)})) for gs in generators]
 
         return EnumeratedTestSampler(tests)
 
@@ -180,19 +262,19 @@ class FK12V2(VerificationStrategy):
     manual_coloring: Sequence[set[Node]] | None = None
 
     @override
-    def build_sampler(self) -> EnumeratedTestSampler:
+    def build_sampler(self, graph: Graph) -> EnumeratedTestSampler:
         if self.manual_coloring is None:
-            coloring = nx.coloring.greedy_color(self.graph, strategy="largest_first")
+            coloring = nx.coloring.greedy_color(graph, strategy="largest_first")
             colors = set(coloring.values())
             nodes_by_color: dict[int, list[int]] = {c: [] for c in colors}
-            for node in sorted(self.graph.nodes):
+            for node in sorted(graph.nodes):
                 color = coloring[node]
                 nodes_by_color[color].append(node)
         else:
             # checks that manual_coloring is a proper colouring
             ## first check uniion is the whole graph
             color_union = set().union(*self.manual_coloring)
-            if not color_union == set(self.graph.nodes):
+            if not color_union == set(graph.nodes):
                 raise ValueError("The provided colouring does not include all the nodes of the graph.")
             # check that colors are two by two disjoint
             if not disjoint_sets(self.manual_coloring):
@@ -205,7 +287,7 @@ class FK12V2(VerificationStrategy):
 
         # Create the tests : one per color
         tests: list[Test] = [
-            Test(graph=self.graph, traps=frozenset(frozenset([colored_node]) for colored_node in nodes_by_color[color]))
+            Test(graph=graph, traps=frozenset(frozenset([colored_node]) for colored_node in nodes_by_color[color]))
             for color in colors
         ]
 
@@ -215,5 +297,5 @@ class FK12V2(VerificationStrategy):
 @dataclass
 class RandomTrapsV2(VerificationStrategy):
     @override
-    def build_sampler(self) -> RandomTestSampler:
-        return RandomTestSampler(self.graph)
+    def build_sampler(self, graph: Graph) -> RandomTestSampler:
+        return RandomTestSampler(graph)
