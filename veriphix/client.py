@@ -1,3 +1,5 @@
+"""Client of a delegated, verifiable MBQC protocol."""
+
 from __future__ import annotations
 
 import dataclasses

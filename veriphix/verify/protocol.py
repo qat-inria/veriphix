@@ -1,3 +1,5 @@
+"""Verification protocols and evaluation of their test rounds."""
+
 from __future__ import annotations
 
 import enum
@@ -27,11 +29,6 @@ class TestResult(IntEnum):
 
     Pass = 0
     Fail = 1
-
-    @staticmethod
-    def from_bool(outcome: bool) -> TestResult:
-        """Return ``Fail`` if ``outcome`` is ``True``, else ``Pass``."""
-        return TestResult.Fail if outcome else TestResult.Pass
 
     __test__: bool = False  # Tell pytest that TestResult is not a test suite
 

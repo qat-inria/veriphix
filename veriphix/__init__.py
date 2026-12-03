@@ -1,4 +1,4 @@
-"Veriphix"
+"""Veriphix. A library for verifiable delegated measurement-based quantum computation based on Graphix."""
 
 from veriphix.client import Client
 from veriphix.delegate import Runner

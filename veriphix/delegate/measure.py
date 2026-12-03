@@ -111,7 +111,18 @@ class DelegateMeasureMethod(DefaultMeasureMethod):
 
     @override
     def measurement_outcome(self, node: int) -> Outcome:
-        """Raise ``NotImplementedError``: the Server has no access to decoded outcomes."""
+        """Raise an error: the Server has no access to decoded outcomes.
+
+        Parameters
+        ----------
+        node : int
+            The measured node.
+
+        Raises
+        ------
+        NotImplementedError
+            Always.
+        """
         raise NotImplementedError("Server cannot have access to measurement results.")
 
     @override

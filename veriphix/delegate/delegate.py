@@ -128,7 +128,6 @@ class Runner[StateT]:
         RunResult
             A copy of the decoded outcomes of the measured nodes.
         """
-
         self._server = self.restart_server(runnable.public)  # Every run we need a fresh backend
 
         for input_node in runnable.public.input_nodes:

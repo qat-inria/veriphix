@@ -102,7 +102,7 @@ class Secrets:
     def blind_state(self, node: Node, one_qubit_state: PlanarState) -> Statevector:  # type state as PlanarState
         """Apply the secret-dependent blinding to a single prepared qubit.
 
-        The unblinded ``state`` is the secret-independent computation state (the
+        The unblinded ``one_qubit_state`` is the secret-independent computation state (the
         input state for input nodes, ``|+>`` otherwise). The blinding applies, in
         order, ``Z(theta) Z^r X^a`` on top of it: the ``X`` encryption ``a``
         (input nodes only), the ``Z`` one-time-pad ``r``, then the ``theta``
@@ -112,7 +112,7 @@ class Secrets:
         ----------
         node : Node
             The node whose secrets are used.
-        state : State
+        one_qubit_state : PlanarState
             The unblinded single-qubit state.
 
         Returns
@@ -130,11 +130,54 @@ class Secrets:
         return sv
 
     def blind_state_mapping(self, states_mapping: Mapping[Node, PlanarState]) -> dict[Node, Statevector]:
+        """Apply :meth:`blind_state` to the state of every node.
+
+        Parameters
+        ----------
+        states_mapping : Mapping[Node, PlanarState]
+            The unblinded state of each node.
+
+        Returns
+        -------
+        dict[Node, Statevector]
+            The blinded state of each node.
+        """
         return {node: Statevector(self.blind_state(node, state)) for node, state in states_mapping.items()}
 
     def blind_angle(self, node: Node, angle: ParameterizedAngle) -> ParameterizedAngle:
+        r"""Return the blinded measurement angle :math:`(-1)^a \phi + \theta`.
+
+        The sign flip compensates the ``X`` encryption of the node and the
+        rotation ``theta`` hides the angle from the Server.
+
+        Parameters
+        ----------
+        node : Node
+            The measured node.
+        angle : ParameterizedAngle
+            The unblinded angle :math:`\phi`.
+
+        Returns
+        -------
+        ParameterizedAngle
+            The blinded angle.
+        """
         phase = Sign.minus_if(node in self.a)
         return phase * angle + self.theta[node]
 
     def decode_outcome(self, node: Node, outcome: Outcome) -> Outcome:
+        """Return the outcome returned by the Server, flipped if ``node`` is in :attr:`decoding_r`.
+
+        Parameters
+        ----------
+        node : Node
+            The measured node.
+        outcome : Outcome
+            The outcome returned by the Server.
+
+        Returns
+        -------
+        Outcome
+            The decoded outcome.
+        """
         return toggle_outcome(outcome) if node in self.decoding_r else outcome

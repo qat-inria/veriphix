@@ -1,3 +1,5 @@
+"""Verification strategies and the tests they sample."""
+
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
@@ -63,6 +65,7 @@ class Test:
     __test__: bool = False  # Tell pytest that Test is not a test suite
 
     def __post_init__(self) -> None:
+        """Check that the traps are measured in a supported basis."""
         if self.measurement_basis != Axis.X:
             raise NotImplementedError("Current protocols only support tests with X-measured traps.")
 
@@ -180,7 +183,6 @@ def build_stabilizer(traps: frozenset[Trap], graph: Graph, measurement_basis: Ax
         The stabilizer corresponding to the test, of length equal
         to the number of nodes in the resource graph.
     """
-
     nqubits = len(graph.nodes)
     clifford_structure = get_graph_clifford_structure(graph)
 
@@ -384,13 +386,13 @@ def odd_pair_generators_bfs(
     stabdict: dict[int, GraphStabilizer],
     rfull: GraphStabilizer,
 ) -> list[GraphStabilizer]:
-    """Find R\\(u,w) generators for all pairs of odd-degree nodes using a BFS spanning tree.
+    r"""Find R\(u,w) generators for all pairs of odd-degree nodes using a BFS spanning tree.
 
     Builds a spanning tree of odd-degree nodes by doing BFS over the whole graph.
     Even-degree nodes are traversed transparently; each time the BFS reaches a new
     odd-degree node w from a current odd-degree source src, the path src→…→w (whose
     interior nodes are all even-degree by BFS construction) defines one generator
-    R\\(src,w) = Rfull x S_src x … x S_w.
+    R\(src,w) = Rfull x S_src x … x S_w.
 
     Produces exactly |odd|-1 generators per connected component, i.e. one per edge of
     the spanning tree of odd-degree nodes. Time complexity: O(|V| + |E|).
@@ -407,7 +409,7 @@ def odd_pair_generators_bfs(
     Returns
     -------
     list[GraphStabilizer]
-        The R\\(u,w) generators, one per spanning-tree edge of odd-degree nodes.
+        The R\(u,w) generators, one per spanning-tree edge of odd-degree nodes.
     """
     odd_nodes_set = {v for v, degree in graph.degree if degree % 2 == 1}
     visited: set[int] = set()
@@ -479,15 +481,15 @@ class VerificationStrategy(ABC):
 
 @dataclass(frozen=True)
 class Dummyless(VerificationStrategy):
-    """Dummyless verification strategy using graph stabilizer generators.
+    r"""Dummyless verification strategy using graph stabilizer generators.
 
     Constructs a test for each generator in the stabilizer group
     defined by the graph. The generators come in two families:
 
-    1. For each even-degree node *v*: R\\v = Rfull * S_v, where
+    1. For each even-degree node *v*: R\v = Rfull * S_v, where
        Rfull is the product of all per-node stabilizers and S_v is
        the stabilizer acting only on node *v*.
-    2. For each pair of odd-degree nodes (u, w): R\\(u,w) generators
+    2. For each pair of odd-degree nodes (u, w): R\(u,w) generators
        found via a spanning tree over odd-degree nodes.
 
     Each generator's support (the set of nodes where it acts
@@ -496,7 +498,7 @@ class Dummyless(VerificationStrategy):
     Attributes
     ----------
     odd_pair_generator : OddPairGeneratorFn, default=odd_pair_generators_bfs
-        Function that computes the R\\(u,w) generators for pairs of
+        Function that computes the R\(u,w) generators for pairs of
         odd-degree nodes. Defaults to the BFS-based implementation.
 
     References
