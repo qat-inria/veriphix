@@ -648,4 +648,5 @@ class ClientV2:
         dict[Node, PlanarState]
             The unblinded state of every node.
         """
-        return dict(zip(nodes, (Pauli(IXYZ_VALUES[pauli]).eigenstate() for pauli in stabilizer), strict=True))  # type: ignore[attr-defined]
+        # The stabilizer is indexed by node label (see `build_stabilizer`), not by the iteration order of `nodes`
+        return {node: Pauli(IXYZ_VALUES[stabilizer[node]]).eigenstate() for node in nodes}

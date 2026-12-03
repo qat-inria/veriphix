@@ -205,7 +205,6 @@ class TestClientV2:
         assert len(flags) == protocol.n_comp + protocol.n_test
         assert flags == test_round_flags()
 
-    @pytest.mark.xfail(strict=True, reason="States are assigned in the iteration order of `nodes`, not by node label.")
     def test_generate_test_states(self) -> None:
         """Test that each node is prepared in the +1 eigenstate of its Pauli in the stabilizer."""
         paulis = "XYZ"
