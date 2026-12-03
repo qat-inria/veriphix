@@ -15,7 +15,7 @@ from graphix.rng import ensure_rng
 from stim import PauliString
 
 from tests.test_vbqc import load_pattern_from_circuit
-from veriphix.client import ClientV2
+from veriphix.client import Client
 from veriphix.delegate import Runner
 from veriphix.task import BQPComp
 from veriphix.verify.protocol import TestResult, TrapResult, VerificationProtocol
@@ -110,7 +110,7 @@ class TestStrategies:
         runner = Runner(rng=fx_rng)
         input_state = [BasicStates.PLUS for _ in pattern.input_nodes]
 
-        client = ClientV2()
+        client = Client()
         outcome = client.run_protocol(task.pattern, input_state, protocol, runner, fx_rng)
         assert protocol.decide(outcome, threshold=0)
 
@@ -120,7 +120,7 @@ class TestStrategies:
         circuit = rand_circuit(nqubits, depth, fx_rng)
         pattern = circuit.transpile().pattern
 
-        client = ClientV2()
+        client = Client()
         task = BQPComp(pattern, index=0)
         protocol = VerificationProtocol(n_comp=20, n_test=40, strategy=CustomStrategy())
         runner = Runner(rng=fx_rng)

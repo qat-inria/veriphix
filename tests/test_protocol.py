@@ -9,7 +9,7 @@ from graphix.random_objects import rand_circuit
 from numpy.random import PCG64, Generator
 
 from veriphix import Runner
-from veriphix.client import ClientV2
+from veriphix.client import Client
 from veriphix.task import BQPComp
 from veriphix.verify.protocol import ProtocolOutcome, TestResult, VerificationProtocol
 from veriphix.verify.strategy import Test
@@ -59,7 +59,7 @@ class TestProtocol:
         runner = Runner(rng=rng)
         input_state = [BasicStates.PLUS for _ in pattern.input_nodes]
 
-        outcome = ClientV2().run_protocol(task.pattern, input_state, protocol, runner, rng)
+        outcome = Client().run_protocol(task.pattern, input_state, protocol, runner, rng)
         for round_row, trap_results in protocol.extract_trap_results(outcome).items():
             test = outcome.test_rows[round_row]
             assert test.traps == frozenset(trap_results.keys())

@@ -11,7 +11,7 @@ from graphix.states import BasicStates
 from graphix_qasm_parser import OpenQASMParser
 
 from tests.test_secrets import ALL_FLAGS
-from veriphix.client import ClientV2
+from veriphix.client import Client
 from veriphix.delegate import Runner
 from veriphix.malicious_noise_model import MaliciousNoiseModel
 from veriphix.task import BQPComp
@@ -43,7 +43,7 @@ class TestVBQC:
         circuit = rand_circuit(nqubits, depth, fx_rng)
         pattern = circuit.transpile().pattern
 
-        client = ClientV2(flags)
+        client = Client(flags)
         task = BQPComp(pattern, index=0)
         protocol = VerificationProtocol(n_comp=0, n_test=20)
         runner = Runner(rng=fx_rng)
@@ -63,7 +63,7 @@ class TestVBQC:
             table = json.load(f)
             circuits = [name for name, prob in table.items()]
 
-        client = ClientV2(flags)
+        client = Client(flags)
         protocol = VerificationProtocol(n_comp=20, n_test=10, strategy=FK12())
 
         for circuit_label in circuits:
@@ -84,7 +84,7 @@ class TestVBQC:
         circuit = rand_circuit(nqubits, depth, fx_rng)
         pattern = circuit.transpile().pattern
 
-        client = ClientV2(flags)
+        client = Client(flags)
         task = BQPComp(pattern, index=0)
         protocol = VerificationProtocol(n_comp=0, n_test=20)
         input_state = [BasicStates.PLUS for _ in pattern.input_nodes]
@@ -109,7 +109,7 @@ class TestVBQC:
         circuit = rand_circuit(nqubits, depth, fx_rng)
         pattern = circuit.transpile().pattern
 
-        client = ClientV2()
+        client = Client()
         task = BQPComp(pattern, index=0)
         protocol = VerificationProtocol(n_comp=0, n_test=20)
         input_state = [BasicStates.PLUS for _ in pattern.input_nodes]

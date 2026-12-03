@@ -60,6 +60,8 @@ class Test:
     traps: frozenset[Trap]
     measurement_basis: Axis
 
+    __test__: bool = False  # Tell pytest that Test is not a test suite
+
     def __post_init__(self) -> None:
         if self.measurement_basis != Axis.X:
             raise NotImplementedError("Current protocols only support tests with X-measured traps.")
@@ -78,10 +80,6 @@ class Test:
             to the number of nodes in the graph.
         """
         return build_stabilizer(self.traps, self.graph, self.measurement_basis)
-
-
-# Tell pytest that Test is not a test suite
-Test.__test__ = False  # type: ignore [attr-defined]
 
 
 def get_graph_clifford_structure(graph: Graph) -> Tableau:

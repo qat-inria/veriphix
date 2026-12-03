@@ -19,7 +19,7 @@ from veriphix.delegate import (
     delegate,
 )
 from veriphix.secrets import Secrets
-from veriphix.verify.strategy import Test as StrategyTest
+from veriphix.verify.strategy import Test
 
 if TYPE_CHECKING:
     from graphix.command import CommandType
@@ -53,7 +53,7 @@ class TestDelegate:
     def test_delegate(self, fx_rng: Generator) -> None:
         """Test that test runs are yielded with their test and computation runs alone."""
         runnable = generate_runnable(BasicStates.ONE)
-        test = StrategyTest(graph=nx.Graph(), traps=frozenset(), measurement_basis=Axis.X)
+        test = Test(graph=nx.Graph(), traps=frozenset(), measurement_basis=Axis.X)
         results = list(delegate(iter([runnable, (runnable, test)]), Runner(rng=fx_rng)))
         expected_result = {0: 1, 1: 1}
         assert results == [expected_result, (expected_result, test)]
