@@ -168,7 +168,7 @@ class Runner[StateT]:
         return self.server_factory()
 
 
-def delegate(run_stream: Iterator[TestOr[Runnable]], runner: Runner[StateT]) -> Iterator[TestOr[RunResult]]:
+def delegate[StateT](run_stream: Iterator[TestOr[Runnable]], runner: Runner[StateT]) -> Iterator[TestOr[RunResult]]:
     """Execute a stream of runnables lazily.
 
     Parameters

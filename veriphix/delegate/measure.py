@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import dataclasses
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from graphix import Axis, BlochMeasurement, PauliMeasurement
 from graphix.simulator import DefaultMeasureMethod
-from typing_extensions import override
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

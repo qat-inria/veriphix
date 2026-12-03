@@ -18,13 +18,12 @@ from stim import PauliString, Tableau
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Sequence
     from collections.abc import Set as AbstractSet
-    from typing import Literal, TypeVar
+    from typing import Literal
 
     from numpy.random import Generator
 
     from veriphix.pattern import Node
 
-    _T = TypeVar("_T")
     type Trap = frozenset[Node]
     type Graph = nx.Graph[Node]
     type OddPairGeneratorFn = Callable[
@@ -143,7 +142,7 @@ def merge(strings: list[PauliString]) -> PauliString:
     return common_string
 
 
-def disjoint_sets(sets: Iterable[AbstractSet[_T]]) -> bool:
+def disjoint_sets[T](sets: Iterable[AbstractSet[T]]) -> bool:
     """Check whether given sets are pairwise disjoint.
 
     Parameters
@@ -156,7 +155,7 @@ def disjoint_sets(sets: Iterable[AbstractSet[_T]]) -> bool:
     bool
         True if no element belongs to more than one set, False otherwise.
     """
-    seen: set[_T] = set()
+    seen: set[T] = set()
     for s in sets:
         if seen & s:
             return False

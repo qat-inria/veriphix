@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+# override introduced in Python 3.12
+from typing import TYPE_CHECKING, override
 
 from graphix import KrausChannel, NoiseModel
 from graphix.channels import dephasing_channel
@@ -10,9 +11,6 @@ from graphix.command import CommandKind
 from graphix.noise_models import ApplyNoise, Noise
 from graphix.rng import ensure_rng
 from graphix.utils import Probability
-
-# override introduced in Python 3.12
-from typing_extensions import override
 
 if TYPE_CHECKING:
     from collections.abc import Iterable

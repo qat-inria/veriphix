@@ -1,5 +1,5 @@
 from collections.abc import Callable, Sequence
-from typing import TypeVar
+from typing import TypeVar, override
 
 import networkx as nx
 import numpy as np
@@ -10,7 +10,6 @@ from graphix.random_objects import rand_circuit
 from graphix.sim import Backend
 from numpy.random import PCG64, Generator
 from stim import PauliString
-from typing_extensions import override
 
 from veriphix import Client, Runner, Secrets, VerificationProtocol
 from veriphix.delegate import ComputationMeasurements, DelegateMeasureMethod, DelegatePrepareMethod, Runnable, delegate
@@ -43,7 +42,7 @@ def decode_output(
     return z_decoding, x_decoding
 
 
-def decode_quantum_output(
+def decode_quantum_output[StateT](
     results: dict[int, Outcome],
     delegable_pattern: DelegablePattern,
     secrets: Secrets,
