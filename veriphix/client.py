@@ -6,7 +6,7 @@ from math import ceil
 from typing import TYPE_CHECKING, assert_never, cast
 
 import numpy as np
-from graphix import OpenGraph, Plane, StandardizedPattern
+from graphix import Plane
 from graphix.clifford import Clifford
 from graphix.command import BaseCommand, BaseM, BaseN, Command, CommandKind
 from graphix.fundamentals import IXYZ_VALUES
@@ -30,6 +30,7 @@ from veriphix.delegate import (
     delegate,
 )
 from veriphix.malicious_noise_model import MaliciousNoiseModel
+from veriphix.pattern import DelegablePattern
 from veriphix.protocols import FK12, VerificationProtocol
 from veriphix.secrets import SecretFlags
 from veriphix.secrets import Secrets as SecretsV2
@@ -52,7 +53,7 @@ if TYPE_CHECKING:
     from stim import PauliString
 
     from veriphix.delegate.measure import MeasurementPlan
-    from veriphix.nodes import Domain, MeasuredNode, Node, OutputNode
+    from veriphix.nodes import Node
     from veriphix.verify.protocol import Row, TestOr
     from veriphix.verify.strategy import Test
 
@@ -430,7 +431,7 @@ class ClientV2:
 
     def build_runnable(
         self,
-        clean_pattern: CleanPattern,
+        delegable_pattern: DelegablePattern,
         states_mapping: Mapping[Node, PlanarState],
         plan: MeasurementPlan,
         rng: Generator | None = None,
@@ -443,7 +444,7 @@ class ClientV2:
 
         Parameters
         ----------
-        clean_pattern : CleanPattern
+        delegable_pattern : DelegablePattern
             The pattern to run.
         states_mapping : Mapping[Node, PlanarState]
             The unblinded state of every node, including inputs.
@@ -459,9 +460,7 @@ class ClientV2:
         Runnable
             The blinded run. Input nodes are not yet added to any backend.
         """
-        secrets = SecretsV2.sample(
-            clean_pattern.private.open_graph, self.secret_flags, rng=rng, stacklevel=stacklevel + 1
-        )
+        secrets = SecretsV2.sample(delegable_pattern.open_graph, self.secret_flags, rng=rng, stacklevel=stacklevel + 1)
 
         measure_method = DelegateMeasureMethod(secrets, plan)
 
@@ -471,11 +470,11 @@ class ClientV2:
 
         # At this stage, input nodes have not been addded the backend, but the prepare method has the capability to do so.
         # This is the responsability of the function who runs the protocol
-        return Runnable(clean_pattern.public, measure_method, prepare_method)
+        return Runnable(delegable_pattern.public, measure_method, prepare_method)
 
     def stream_runs(
         self,
-        clean_pattern: CleanPattern,
+        delegable_pattern: DelegablePattern,
         input_state: Sequence[PlanarState],
         protocol: VerificationProtocolV2,
         rng: Generator | None = None,
@@ -490,7 +489,7 @@ class ClientV2:
 
         Parameters
         ----------
-        clean_pattern : CleanPattern
+        delegable_pattern : DelegablePattern
             The pattern to run.
         input_state : Sequence[PlanarState]
             The state of each input node in computation rounds.
@@ -508,25 +507,25 @@ class ClientV2:
         """
         # Add support for input_state = None
 
-        computation_states_mapping = ClientV2.generate_computation_states(clean_pattern.public, input_state)
-        computation_plan = ComputationMeasurements(clean_pattern.private.measurements)
+        computation_states_mapping = ClientV2.generate_computation_states(delegable_pattern.public, input_state)
+        computation_plan = ComputationMeasurements(delegable_pattern.measurements)
         test_plan = FixedMeasurements()  # Traps are checked in the X basis
-        nodes = clean_pattern.public.nodes()
-        graph = clean_pattern.private.open_graph.graph
+        graph = delegable_pattern.open_graph.graph
+        nodes = graph.nodes
         sampler = protocol.strategy.build_sampler(graph)
 
         for r in protocol.shuffle_rounds(rng, stacklevel=stacklevel + 1):
             match r:
                 case Round.Computation:
                     yield self.build_runnable(
-                        clean_pattern, computation_states_mapping, computation_plan, rng, stacklevel=stacklevel + 1
+                        delegable_pattern, computation_states_mapping, computation_plan, rng, stacklevel=stacklevel + 1
                     )
                 case Round.Test:
                     test = sampler.sample_test(rng, stacklevel=stacklevel + 1)
                     test_states_mapping = ClientV2.generate_test_states(nodes, test.stabilizer)  # Unblinded states
                     yield (
                         self.build_runnable(
-                            clean_pattern, test_states_mapping, test_plan, rng, stacklevel=stacklevel + 1
+                            delegable_pattern, test_states_mapping, test_plan, rng, stacklevel=stacklevel + 1
                         ),
                         test,
                     )
@@ -580,8 +579,8 @@ class ClientV2:
                 f"Number of input states ({len(input_state)}) must be equal to the number of pattern input's ({n_inputs})"
             )
 
-        clean_pattern = CleanPattern.from_pattern(pattern)
-        run_stream = self.stream_runs(clean_pattern, input_state, protocol, rng, stacklevel=stacklevel + 1)
+        delegable_pattern = DelegablePattern.from_pattern(pattern)
+        run_stream = self.stream_runs(delegable_pattern, input_state, protocol, rng, stacklevel=stacklevel + 1)
         results_stream = delegate(run_stream, runner)  # This is a lazy iterator Iterator[TestOr[RunResult]]
 
         sorted_nodes = sorted(pattern.nodes())  # all nodes are measured
@@ -650,64 +649,3 @@ class ClientV2:
             The unblinded state of every node.
         """
         return dict(zip(nodes, (Pauli(IXYZ_VALUES[pauli]).eigenstate() for pauli in stabilizer), strict=True))  # type: ignore[attr-defined]
-
-
-@dataclass
-class PrivateData:
-    """The extracted private information from an MBQC pattern - a mapping of measured nodes to the measurement,
-    and two mappings of output nodes to domains representing the pattern's X and Z correction functions."""
-
-    measurements: Mapping[MeasuredNode, Command.M]
-    x_byproducts: Mapping[OutputNode, Domain]
-    z_byproducts: Mapping[OutputNode, Domain]
-    open_graph: OpenGraph[Measurement]
-
-
-@dataclass
-class CleanPattern:
-    """An MBQC pattern without any measurement angles and by-products. The "cleaned" pattern is represented by the `public` attribute, and the extracted information is stored inside the `private` parameter."""
-
-    public: Pattern
-    private: PrivateData
-
-    @staticmethod
-    def from_pattern(pattern: Pattern) -> CleanPattern:
-        """
-        Extract the measurement angles and by-products from an MBQC pattern.
-
-        Parameters
-        ----------
-        pattern: Pattern
-            An MBQC pattern to be delegated blindly to a Server.
-
-        Returns
-        -------
-        CleanPattern
-            A data structure containing the extracted information as an attribute called `private` and the
-            "cleaned" pattern as `public`.
-        """
-        # We standardize the pattern to incorporate all intermediate correction commands into the measurements.
-        std_pattern = StandardizedPattern.from_pattern(pattern)
-
-        # The resulting by-product mappings describe the remaining corrections on the output nodes only.
-        private = PrivateData(
-            measurements={cmd.node: cmd for cmd in std_pattern.m_list},
-            x_byproducts=std_pattern.x_dict,
-            z_byproducts=std_pattern.z_dict,
-            open_graph=std_pattern.to_opengraph(),
-        )
-
-        public = Pattern(pattern.input_nodes)
-        # We output a space-optimal pattern with the given measurement order, and safely remove the correction commands
-        # and information about the measurements as they have been stored in the PrivateData object
-        for cmd in std_pattern.to_space_optimal_pattern():
-            match cmd.kind:
-                case CommandKind.Z | CommandKind.X:
-                    continue
-                case CommandKind.M:
-                    public.add(cast("CommandType", BaseM(node=cmd.node)))
-                case _:
-                    public.add(cmd)
-
-        public.reorder_output_nodes(pattern.output_nodes)
-        return CleanPattern(public, private)
