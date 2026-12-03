@@ -7,12 +7,12 @@ from typing import TYPE_CHECKING
 import networkx as nx
 import numpy as np
 import pytest
-from graphix import BasicStates, Pattern
+from graphix import BasicStates
 from graphix._linalg import MatGF2
 from graphix.random_objects import rand_circuit
-from graphix_qasm_parser import OpenQASMParser
 from stim import PauliString
 
+from tests.test_vbqc import load_pattern_from_circuit
 from veriphix.client import ClientV2
 from veriphix.delegate import Runner
 from veriphix.task import BQPComp
@@ -81,16 +81,10 @@ class TestStrategies:
 
     @pytest.mark.parametrize("manual", (False,))
     def test_FK12(self, manual: bool) -> None:
-        parser = OpenQASMParser()
-
-        def load_pattern_from_circuit(circuit_label: str) -> Pattern:
-            circuit = parser.parse_file(Path("tests/test_circuits") / circuit_label)
-            pattern = circuit.transpile().pattern
-            return pattern.minimize_space()
-
         with Path("tests/test_circuits/table.json").open() as f:
             table = json.load(f)
             circuits = list(table.keys())
+
         pattern = load_pattern_from_circuit(circuit_label=circuits[0])
         graph = pattern.to_opengraph().graph
 
