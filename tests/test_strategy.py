@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -10,13 +11,14 @@ import pytest
 from graphix import BasicStates
 from graphix._linalg import MatGF2
 from graphix.random_objects import rand_circuit
+from graphix.rng import ensure_rng
 from stim import PauliString
 
 from tests.test_vbqc import load_pattern_from_circuit
 from veriphix.client import ClientV2
 from veriphix.delegate import Runner
 from veriphix.task import BQPComp
-from veriphix.verify.protocol import VerificationProtocol
+from veriphix.verify.protocol import TestResult, TrapResult, VerificationProtocol
 from veriphix.verify.strategy import (
     FK12,
     Dummyless,
@@ -24,6 +26,7 @@ from veriphix.verify.strategy import (
     RandomTestSampler,
     RandomTraps,
     Test,
+    TestSampler,
     VerificationStrategy,
 )
 
@@ -31,6 +34,36 @@ if TYPE_CHECKING:
     from numpy.random import Generator
 
     from veriphix.verify.strategy import Graph
+
+
+@dataclass
+class UniformSubsetTrapSampler(TestSampler):
+    """Sampler that mirrors the trap generation of ``tests/test_verifying.py``.
+
+    Each test consists of a single multi-qubit trap. The trap size is
+    drawn uniformly from ``[0, n)`` and the trap nodes are then drawn
+    as a uniform subset of that size without replacement (so, unlike
+    :class:`RandomTestSampler`, the size-0 / empty trap is possible and
+    subsets are not uniformly distributed over all non-empty subsets).
+    """
+
+    graph: Graph
+
+    def sample_test(self, rng: Generator | None = None, *, stacklevel: int = 1) -> Test:
+        """Sample a test with a single uniform-size, uniform-subset trap."""
+        rng = ensure_rng(rng, stacklevel=stacklevel + 1)
+        nodes = list(self.graph.nodes)
+        n = len(nodes)
+        trap_size = rng.integers(n)
+        random_nodes = [nodes[i] for i in rng.choice(n, size=trap_size, replace=False)]
+        return Test(graph=self.graph, traps=frozenset({frozenset(random_nodes)}))
+
+
+class UniformSubsetTrap(VerificationStrategy):
+    """Strategy built on :class:`UniformSubsetTrapSampler`."""
+
+    def build_sampler(self, graph: Graph) -> TestSampler:
+        return UniformSubsetTrapSampler(graph)
 
 
 class TestStrategies:
@@ -78,6 +111,26 @@ class TestStrategies:
         client = ClientV2()
         outcome = client.run_protocol(task.pattern, input_state, protocol, runner, fx_rng)
         assert protocol.decide(outcome, threshold=0)
+
+    def test_uniform_subset_trap_strategy_noiseless(self, fx_rng: Generator) -> None:
+        nqubits = 3
+        depth = 5
+        circuit = rand_circuit(nqubits, depth, fx_rng)
+        pattern = circuit.transpile().pattern
+
+        client = ClientV2()
+        task = BQPComp(pattern, index=0)
+        protocol = VerificationProtocol(n_comp=20, n_test=40, strategy=UniformSubsetTrap())
+        runner = Runner(rng=fx_rng)
+        input_state = [BasicStates.PLUS for _ in pattern.input_nodes]
+
+        outcome = client.run_protocol(task.pattern, input_state, protocol, runner, fx_rng)
+
+        for _, trap_results in protocol.extract_trap_results(outcome).values():
+            assert all(result == TrapResult.Pass for result in trap_results.values())
+
+        for _, test_result in protocol.extract_test_results(outcome).values():
+            assert test_result == TestResult.Pass
 
     @pytest.mark.parametrize("manual", (False,))
     def test_FK12(self, manual: bool) -> None:
