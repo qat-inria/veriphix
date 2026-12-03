@@ -10,7 +10,6 @@ import pytest
 from graphix import BasicStates, Pattern
 from graphix._linalg import MatGF2
 from graphix.random_objects import rand_circuit
-from graphix.sim.statevec import StatevectorBackend
 from graphix_qasm_parser import OpenQASMParser
 from stim import PauliString
 
@@ -73,7 +72,7 @@ class TestStrategies:
 
         task = BQPComp(pattern, index=0)
         protocol = VerificationProtocol(n_comp=20, n_test=20, strategy=strategy)
-        runner = Runner(server_factory=StatevectorBackend, noise_model=None, rng=fx_rng)
+        runner = Runner(rng=fx_rng)
         input_state = [BasicStates.PLUS for _ in pattern.input_nodes]
 
         client = ClientV2()

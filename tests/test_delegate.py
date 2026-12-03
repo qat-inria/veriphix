@@ -7,7 +7,7 @@ import pytest
 from graphix import Pattern
 from graphix.command import BaseM, N
 from graphix.measurements import Measurement, Outcome
-from graphix.sim.statevec import Statevector, StatevectorBackend
+from graphix.sim.statevec import Statevector
 from graphix.states import BasicStates, PlanarState
 
 from veriphix.delegate import (
@@ -47,13 +47,13 @@ class TestDelegate:
     @pytest.mark.parametrize(("state", "outcome"), [(BasicStates.ZERO, 0), (BasicStates.ONE, 1)])
     def test_run(self, fx_rng: Generator, state: PlanarState, outcome: Outcome) -> None:
         """Test that input nodes are prepared in their state from the preparation bank."""
-        assert Runner(StatevectorBackend, rng=fx_rng).run(generate_runnable(state)) == {0: outcome, 1: outcome}
+        assert Runner(rng=fx_rng).run(generate_runnable(state)) == {0: outcome, 1: outcome}
 
     def test_delegate(self, fx_rng: Generator) -> None:
         """Test that test runs are yielded with their test and computation runs alone."""
         runnable = generate_runnable(BasicStates.ONE)
         test = StrategyTest(graph=nx.Graph(), traps=frozenset())
-        results = list(delegate(iter([runnable, (runnable, test)]), Runner(StatevectorBackend, rng=fx_rng)))
+        results = list(delegate(iter([runnable, (runnable, test)]), Runner(rng=fx_rng)))
         expected_result = {0: 1, 1: 1}
         assert results == [expected_result, (expected_result, test)]
 
@@ -61,7 +61,7 @@ class TestDelegate:
         """Test that each run starts from a fresh backend, so that only its own output qubits remain."""
         states_and_outcomes = [(BasicStates.ZERO, 0), (BasicStates.ONE, 1)]
 
-        runner = Runner(StatevectorBackend, rng=fx_rng)
+        runner = Runner(rng=fx_rng)
         run_stream = iter([generate_runnable(state, True) for state, _ in states_and_outcomes])
         for (state, outcome), result in zip(states_and_outcomes, delegate(run_stream, runner), strict=True):
             assert result == {0: outcome}

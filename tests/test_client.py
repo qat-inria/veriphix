@@ -114,8 +114,7 @@ class TestClientV2:
 
         pattern.standardize()
 
-        server_factory = lambda: StatevectorBackend.with_capacity(max_qubits=pattern.max_space())
-        runner = Runner(server_factory, rng=rng)
+        runner: Runner[Statevector] = Runner(rng=rng)
 
         delegable_pattern = DelegablePattern.from_pattern(pattern)
         client = ClientV2(flags)
@@ -160,8 +159,7 @@ class TestClientV2:
 
         input_state = [BasicStates.PLUS] * nqubits
 
-        server_factory = lambda: StatevectorBackend.with_capacity(max_qubits=pattern.max_space())
-        runner = Runner(server_factory, rng=rng)
+        runner: Runner[Statevector] = Runner(rng=rng)
 
         delegable_pattern = DelegablePattern.from_pattern(pattern)
         states_mapping = ClientV2.generate_computation_states(delegable_pattern.public, input_state)
@@ -232,7 +230,7 @@ class TestClientV2:
         protocol = VerificationProtocolV2(n_comp=1, n_test=1)  # defaults to FK12
 
         def run(input_state: Sequence[PlanarState] | None) -> ProtocolOutcome:
-            runner = Runner(StatevectorBackend, rng=Generator(fx_bg.jumped(1)))
+            runner = Runner(rng=Generator(fx_bg.jumped(1)))
             return ClientV2().run_protocol(pattern, input_state, protocol, runner, Generator(fx_bg.jumped(2)))
 
         outcome = run(None)
@@ -248,7 +246,7 @@ class TestClientV2:
         pattern = generate_pattern_rnd_circuit(2, 1, fx_rng)
         protocol = VerificationProtocolV2(n_comp=1, n_test=1)  # defaults to FK12
         with pytest.raises(ValueError, match="Number of input states"):
-            ClientV2().run_protocol(pattern, [BasicStates.PLUS], protocol, Runner(StatevectorBackend), fx_rng)
+            ClientV2().run_protocol(pattern, [BasicStates.PLUS], protocol, Runner(), fx_rng)
 
 
 class TestClient:

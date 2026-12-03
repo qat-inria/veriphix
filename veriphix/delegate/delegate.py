@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast, overload
 
+from graphix.sim.density_matrix import DensityMatrixBackend
+from graphix.sim.statevec import StatevectorBackend
 from graphix.simulator import PatternSimulator
 
 if TYPE_CHECKING:
@@ -15,6 +17,8 @@ if TYPE_CHECKING:
     from graphix.measurements import Outcome
     from graphix.noise_models import NoiseModel
     from graphix.sim.base_backend import Backend
+    from graphix.sim.density_matrix import DensityMatrix
+    from graphix.sim.statevec import Statevector
     from numpy.random import Generator
 
     from veriphix.delegate import DelegateMeasureMethod, DelegatePrepareMethod
@@ -44,7 +48,7 @@ class Runnable:
     prepare_method: DelegatePrepareMethod
 
 
-@dataclass
+@dataclass(init=False)
 class Runner[StateT]:
     """Executes runnables on the Server.
 
@@ -52,6 +56,8 @@ class Runner[StateT]:
     ----------
     server_factory : Callable[[], Backend[StateT]]
         Builds the Server's backend. A fresh backend is built for every run.
+        If not given, :class:`StatevectorBackend` is used for noiseless runs
+        and :class:`DensityMatrixBackend` for noisy ones.
     noise_model : NoiseModel, optional
         Noise model of the simulation.
     rng : Generator, optional
@@ -61,10 +67,54 @@ class Runner[StateT]:
     """
 
     server_factory: Callable[[], Backend[StateT]]
-    noise_model: NoiseModel | None = None
-    rng: Generator | None = None
-    stacklevel: int = 1
-    _server: Backend[StateT] | None = None  # For testing only
+    noise_model: NoiseModel | None
+    rng: Generator | None
+    stacklevel: int
+    _server: Backend[StateT] | None  # For testing only
+
+    @overload
+    def __init__(
+        self: Runner[Statevector],
+        server_factory: None = None,
+        noise_model: None = None,
+        rng: Generator | None = None,
+        stacklevel: int = 1,
+    ) -> None: ...
+
+    @overload
+    def __init__(
+        self: Runner[DensityMatrix],
+        server_factory: None = None,
+        *,
+        noise_model: NoiseModel,
+        rng: Generator | None = None,
+        stacklevel: int = 1,
+    ) -> None: ...
+
+    @overload
+    def __init__(
+        self,
+        server_factory: Callable[[], Backend[StateT]],
+        noise_model: NoiseModel | None = None,
+        rng: Generator | None = None,
+        stacklevel: int = 1,
+    ) -> None: ...
+
+    def __init__(
+        self,
+        server_factory: Callable[[], Backend[StateT]] | None = None,
+        noise_model: NoiseModel | None = None,
+        rng: Generator | None = None,
+        stacklevel: int = 1,
+    ) -> None:
+        if server_factory is None:
+            default_backend = StatevectorBackend if noise_model is None else DensityMatrixBackend
+            server_factory = cast("Callable[[], Backend[StateT]]", default_backend)
+        self.server_factory = server_factory
+        self.noise_model = noise_model
+        self.rng = rng
+        self.stacklevel = stacklevel
+        self._server = None
 
     def run(self, runnable: Runnable) -> RunResult:
         """Execute a runnable on a fresh backend.
@@ -82,7 +132,8 @@ class Runner[StateT]:
         RunResult
             A copy of the decoded outcomes of the measured nodes.
         """
-        self._server = self.server_factory()  # Every run we need a fresh backend
+
+        self._server = self.restart_server(runnable.public)  # Every run we need a fresh backend
 
         for input_node in runnable.public.input_nodes:
             # prepare_method.preparation_bank contains all blinded states (input and N commands)
@@ -98,6 +149,26 @@ class Runner[StateT]:
         sim.run(input_state=None, rng=self.rng, stacklevel=self.stacklevel + 1)
 
         return dict(runnable.measure_method.results)  # return fresh copy
+
+    def restart_server(self, pattern: Pattern) -> Backend[StateT]:
+        """Return a fresh backend for ``pattern``.
+
+        A :class:`StatevectorBackend` is allocated with the capacity required by ``pattern``.
+
+        Parameters
+        ----------
+        pattern : Pattern
+            The pattern to simulate.
+
+        Returns
+        -------
+        Backend[StateT]
+            The fresh backend.
+        """
+        if self.server_factory is StatevectorBackend:
+            # The identity check implies `StateT = Statevector`
+            return cast("Backend[StateT]", StatevectorBackend.with_capacity(max_qubits=pattern.max_space()))
+        return self.server_factory()
 
 
 def delegate(run_stream: Iterator[TestOr[Runnable]], runner: Runner[StateT]) -> Iterator[TestOr[RunResult]]:
