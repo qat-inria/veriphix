@@ -53,7 +53,7 @@ if TYPE_CHECKING:
     from stim import PauliString
 
     from veriphix.delegate.measure import MeasurementPlan
-    from veriphix.nodes import Node
+    from veriphix.pattern import Node
     from veriphix.verify.protocol import Row, TestOr
     from veriphix.verify.strategy import Test
 

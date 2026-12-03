@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     import numpy.typing as npt
     from numpy.random import Generator
 
-    from veriphix.nodes import Node
+    from veriphix.pattern import Node
     from veriphix.verify.strategy import Test, Trap, VerificationStrategy
 
     type TestOr[_R] = _R | tuple[_R, Test]

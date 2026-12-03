@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
     from numpy.random import Generator
 
-    from veriphix.nodes import Node
+    from veriphix.pattern import Node
 
     _T = TypeVar("_T")
     type Trap = frozenset[Node]

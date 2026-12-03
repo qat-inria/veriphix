@@ -16,7 +16,11 @@ if TYPE_CHECKING:
     from graphix.command import Command, CommandType
     from graphix.measurements import Measurement
 
-    from veriphix.nodes import Domain, MeasuredNode, OutputNode
+    type Node = int
+    type InputNode = int
+    type MeasuredNode = int
+    type OutputNode = int
+    type Domain = frozenset[MeasuredNode]  # Measured nodes whose outcomes determine a correction
 
 
 @dataclass(frozen=True)
