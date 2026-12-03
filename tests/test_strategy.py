@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 import networkx as nx
 import numpy as np
@@ -37,8 +37,8 @@ if TYPE_CHECKING:
 
 
 @dataclass
-class UniformSubsetTrapSampler(TestSampler):
-    """Sampler that mirrors the trap generation of ``tests/test_verifying.py``.
+class CustomTestSampler(TestSampler):
+    """A custom test sampler that generates multi-qubit traps of random size.
 
     Each test consists of a single multi-qubit trap. The trap size is
     drawn uniformly from ``[0, n)`` and the trap nodes are then drawn
@@ -49,6 +49,7 @@ class UniformSubsetTrapSampler(TestSampler):
 
     graph: Graph
 
+    @override
     def sample_test(self, rng: Generator | None = None, *, stacklevel: int = 1) -> Test:
         """Sample a test with a single uniform-size, uniform-subset trap."""
         rng = ensure_rng(rng, stacklevel=stacklevel + 1)
@@ -59,11 +60,12 @@ class UniformSubsetTrapSampler(TestSampler):
         return Test(graph=self.graph, traps=frozenset({frozenset(random_nodes)}))
 
 
-class UniformSubsetTrap(VerificationStrategy):
-    """Strategy built on :class:`UniformSubsetTrapSampler`."""
+class CustomStrategy(VerificationStrategy):
+    """Strategy built on :class:`CustomTestSampler`."""
 
+    @override
     def build_sampler(self, graph: Graph) -> TestSampler:
-        return UniformSubsetTrapSampler(graph)
+        return CustomTestSampler(graph)
 
 
 class TestStrategies:
@@ -112,7 +114,7 @@ class TestStrategies:
         outcome = client.run_protocol(task.pattern, input_state, protocol, runner, fx_rng)
         assert protocol.decide(outcome, threshold=0)
 
-    def test_uniform_subset_trap_strategy_noiseless(self, fx_rng: Generator) -> None:
+    def test_custom_strategy_noiseless(self, fx_rng: Generator) -> None:
         nqubits = 3
         depth = 5
         circuit = rand_circuit(nqubits, depth, fx_rng)
@@ -120,7 +122,7 @@ class TestStrategies:
 
         client = ClientV2()
         task = BQPComp(pattern, index=0)
-        protocol = VerificationProtocol(n_comp=20, n_test=40, strategy=UniformSubsetTrap())
+        protocol = VerificationProtocol(n_comp=20, n_test=40, strategy=CustomStrategy())
         runner = Runner(rng=fx_rng)
         input_state = [BasicStates.PLUS for _ in pattern.input_nodes]
 
