@@ -132,10 +132,7 @@ class TestVBQC:
         runner = Runner(noise_model=noise_model, rng=fx_rng)
         outcome = client.run_protocol(task.pattern, input_state, protocol, runner, fx_rng)
 
-        assert any(
-            test_result == TestResult.Fail
-            for test_result in protocol.extract_test_results(outcome).values()
-        )
+        assert any(test_result == TestResult.Fail for test_result in protocol.extract_test_results(outcome).values())
 
 
 def find_correct_value(circuit_name: str) -> Outcome:
