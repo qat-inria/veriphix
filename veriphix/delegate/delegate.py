@@ -141,7 +141,7 @@ class Runner[StateT]:
 
         sim = PatternSimulator(
             backend=self._server,
-            pattern=runnable.public,  # can we pass here a min_space pattern without breaking the protocol?
+            pattern=runnable.public,
             prepare_method=runnable.prepare_method,
             measure_method=runnable.measure_method,
             noise_model=self.noise_model,
@@ -166,7 +166,9 @@ class Runner[StateT]:
             The fresh backend.
         """
         if self.server_factory is StatevectorBackend:
-            # The identity check implies `StateT = Statevector`
+            # StatevectorBackend.with_capacity returns a StatevectorBackend[Statevector], which is a Backend[Statevector]
+            # However, mypy can't infer that Backend[Statevector] is a subtype of Backend[StateT] because Statevector is not
+            # a subtype of StateT (so it wouldn't work even if StateT was covariant).
             return cast("Backend[StateT]", StatevectorBackend.with_capacity(max_qubits=pattern.max_space()))
         return self.server_factory()
 

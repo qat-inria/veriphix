@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from graphix.clifford import Clifford
 from graphix.measurements import BlochMeasurement, Measurement
-from graphix.simulator import MeasureMethod
+from graphix.simulator import MeasureMethod, DefaultMeasureMethod
 from typing_extensions import override
 
 if TYPE_CHECKING:
@@ -28,24 +28,6 @@ class MeasurementPlan(ABC):
     Blinding is applied by :class:`DelegateMeasureMethod`.
     """
 
-    @abstractmethod
-    def measurement(self, node: MeasuredNode, results: Mapping[Node, Outcome]) -> Measurement:
-        """Return the unblinded measurement of ``node``.
-
-        Parameters
-        ----------
-        node : MeasuredNode
-            The node about to be measured.
-        results : Mapping[Node, Outcome]
-            The decoded outcomes of the nodes measured so far.
-
-        Returns
-        -------
-        Measurement
-            The measurement to perform on ``node``, before blinding.
-        """
-
-
 @dataclass(frozen=True)
 class ComputationMeasurements(MeasurementPlan):
     """Measurements of a computation round.
@@ -62,16 +44,6 @@ class ComputationMeasurements(MeasurementPlan):
 
     m_cmds: Mapping[MeasuredNode, Command.M]
 
-    @override  # Maybe there's Graphix functionality to do this more abstractly
-    def measurement(self, node: MeasuredNode, results: Mapping[Node, Outcome]) -> Measurement:
-        """Return the measurement of ``node`` corrected by its ``s`` and ``t`` domains."""
-        m_cmd = self.m_cmds[node]
-        measurement = m_cmd.measurement
-        if sum(results[j] for j in m_cmd.s_domain) % 2:
-            measurement = measurement.clifford(Clifford.X)
-        if sum(results[j] for j in m_cmd.t_domain) % 2:
-            measurement = measurement.clifford(Clifford.Z)
-        return measurement
 
 
 @dataclass(frozen=True)
@@ -89,14 +61,8 @@ class FixedMeasurements(MeasurementPlan):
 
     fixed: Measurement = Measurement.X
 
-    @override
-    def measurement(self, node: MeasuredNode, results: Mapping[Node, Outcome]) -> Measurement:
-        """Return :attr:`fixed`."""
-        return self.fixed
-
-
 @dataclass
-class DelegateMeasureMethod(MeasureMethod):
+class DelegateMeasureMethod(DefaultMeasureMethod):
     """Measure method in a delegated run.
 
     It blinds the measurements of a :class:`MeasurementPlan` before they are sent
@@ -133,7 +99,15 @@ class DelegateMeasureMethod(MeasureMethod):
         BlochMeasurement
             The blinded measurement.
         """
-        bloch = self.plan.measurement(cmd.node, self.results).to_bloch()
+        match self.plan:
+            case ComputationMeasurements():
+                measurement = super().describe_measurement(self.plan.m_cmds[cmd.node])
+            case FixedMeasurements():
+                measurement = self.plan.fixed
+            case _:
+                raise ValueError(f"Unvalid plan type {type(self.plan)}")
+
+        bloch = measurement.to_bloch()
         blind_angle = self.secrets.blind_angle(cmd.node, bloch.angle)
         return BlochMeasurement(blind_angle, bloch.plane)
 
