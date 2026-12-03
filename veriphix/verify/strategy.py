@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, override
 
 import networkx as nx
 import stim
-from graphix.fundamentals import Axis
+from graphix import Axis
 from graphix.rng import ensure_rng
 from stim import PauliString, Tableau
 

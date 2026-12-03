@@ -4,32 +4,19 @@ from typing import TypeVar
 import networkx as nx
 import numpy as np
 import pytest
-from graphix import Measurement, OpenGraph, Pattern
-from graphix.command import Command
+from graphix import BasicStates, Command, Measurement, OpenGraph, Pattern, Pauli, PlanarState, Statevector
 from graphix.measurements import Outcome
-from graphix.pauli import Pauli
 from graphix.random_objects import rand_circuit
-from graphix.sim.base_backend import Backend
-from graphix.sim.statevec import Statevector
-from graphix.states import BasicStates, PlanarState
+from graphix.sim import Backend
 from numpy.random import PCG64, Generator
 from stim import PauliString
 from typing_extensions import override
 
-from veriphix.client import Client
-from veriphix.delegate import (
-    ComputationMeasurements,
-    DelegateMeasureMethod,
-    DelegatePrepareMethod,
-    Runnable,
-    Runner,
-    delegate,
-)
+from veriphix import Client, Runner, Secrets, VerificationProtocol
+from veriphix.delegate import ComputationMeasurements, DelegateMeasureMethod, DelegatePrepareMethod, Runnable, delegate
 from veriphix.pattern import DelegablePattern
 from veriphix.secrets import SecretFlags
-from veriphix.secrets import Secrets as SecretsV2
 from veriphix.verify.protocol import ProtocolOutcome
-from veriphix.verify.protocol import VerificationProtocol as VerificationProtocolV2
 
 from .test_secrets import ALL_FLAGS
 
@@ -37,7 +24,7 @@ StateT = TypeVar("StateT")
 
 
 def decode_output(
-    node: int, results: dict[int, Outcome], delegable_pattern: DelegablePattern, secrets: SecretsV2
+    node: int, results: dict[int, Outcome], delegable_pattern: DelegablePattern, secrets: Secrets
 ) -> tuple[int, int]:
     """Compute the ``(Z, X)`` byproduct corrections to apply on an output node.
 
@@ -59,7 +46,7 @@ def decode_output(
 def decode_quantum_output(
     results: dict[int, Outcome],
     delegable_pattern: DelegablePattern,
-    secrets: SecretsV2,
+    secrets: Secrets,
     output_nodes: Sequence[int],
     backend: Backend[StateT],
 ) -> None:
@@ -89,7 +76,7 @@ pattern_generators: list[PatternGenerator] = [
 ]
 
 
-class TestClientV2:
+class TestClient:
     def test_init_client(self) -> None:
         client = Client()
         assert client.secret_flags == SecretFlags(a=True, r=True, theta=True)
@@ -163,7 +150,7 @@ class TestClientV2:
         computation_plan = ComputationMeasurements(delegable_pattern.measurements)
 
         secret_flags = SecretFlags(a=False)
-        secrets = SecretsV2.sample(delegable_pattern.open_graph, secret_flags, rng=rng)
+        secrets = Secrets.sample(delegable_pattern.open_graph, secret_flags, rng=rng)
         measure_method = CacheMeasureMethod(secrets, computation_plan)
         prepare_method = DelegatePrepareMethod(secrets.blind_state_mapping(states_mapping))
         runnable = Runnable(delegable_pattern.public, measure_method, prepare_method)
@@ -186,7 +173,7 @@ class TestClientV2:
         pattern = generate_pattern_rnd_circuit(2, 1, Generator(fx_bg.jumped(jumps)))
         delegable_pattern = DelegablePattern.from_pattern(pattern)
         input_state = [BasicStates.PLUS] * len(pattern.input_nodes)
-        protocol = VerificationProtocolV2(n_comp=10, n_test=10)  # defaults to FK12
+        protocol = VerificationProtocol(n_comp=10, n_test=10)  # defaults to FK12
 
         def test_round_flags() -> list[bool]:
             rng = Generator(fx_bg.jumped(jumps))
@@ -223,7 +210,7 @@ class TestClientV2:
     def test_run_protocol(self, fx_bg: PCG64) -> None:
         """Test the default input state and the layout of the outcome table."""
         pattern = generate_pattern_rnd_circuit(2, 1, Generator(fx_bg))
-        protocol = VerificationProtocolV2(n_comp=1, n_test=1)  # defaults to FK12
+        protocol = VerificationProtocol(n_comp=1, n_test=1)  # defaults to FK12
 
         def run(input_state: Sequence[PlanarState] | None) -> ProtocolOutcome:
             runner = Runner(rng=Generator(fx_bg.jumped(1)))
@@ -240,6 +227,6 @@ class TestClientV2:
     def test_run_protocol_invalid_input(self, fx_rng: Generator) -> None:
         """Test that an input state of the wrong size is rejected."""
         pattern = generate_pattern_rnd_circuit(2, 1, fx_rng)
-        protocol = VerificationProtocolV2(n_comp=1, n_test=1)  # defaults to FK12
+        protocol = VerificationProtocol(n_comp=1, n_test=1)  # defaults to FK12
         with pytest.raises(ValueError, match="Number of input states"):
             Client().run_protocol(pattern, [BasicStates.PLUS], protocol, Runner(), fx_rng)

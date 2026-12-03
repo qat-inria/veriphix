@@ -3,16 +3,13 @@ from __future__ import annotations
 import networkx as nx
 import numpy as np
 import pytest
-from graphix import BasicStates
-from graphix.fundamentals import Axis
+from graphix import Axis, BasicStates
 from graphix.random_objects import rand_circuit
 from numpy.random import PCG64, Generator
 
-from veriphix import Runner
-from veriphix.client import Client
-from veriphix.task import BQPComp
-from veriphix.verify.protocol import ProtocolOutcome, TestResult, VerificationProtocol
-from veriphix.verify.strategy import Test
+from veriphix import BQPComp, Client, Runner, TestResult, VerificationProtocol
+from veriphix.verify import Test
+from veriphix.verify.protocol import ProtocolOutcome
 
 
 def generate_test() -> Test:

@@ -12,9 +12,8 @@ from graphix.command import BaseM, CommandKind
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from graphix import OpenGraph
-    from graphix.command import Command, CommandType
-    from graphix.measurements import Measurement
+    from graphix import Command, Measurement, OpenGraph
+    from graphix.command import CommandType
 
     type Node = int
     type InputNode = int

@@ -5,20 +5,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast, overload
 
-from graphix.sim.density_matrix import DensityMatrixBackend
-from graphix.sim.statevec import StatevectorBackend
+from graphix import DensityMatrixBackend, StatevectorBackend
 from graphix.simulator import PatternSimulator
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
     from typing import TypeVar
 
-    from graphix import Pattern
+    from graphix import DensityMatrix, NoiseModel, Pattern, Statevector
     from graphix.measurements import Outcome
-    from graphix.noise_models import NoiseModel
-    from graphix.sim.base_backend import Backend
-    from graphix.sim.density_matrix import DensityMatrix
-    from graphix.sim.statevec import Statevector
+    from graphix.sim import Backend
     from numpy.random import Generator
 
     from veriphix.delegate import DelegateMeasureMethod, DelegatePrepareMethod

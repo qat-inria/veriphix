@@ -6,13 +6,11 @@ from typing import TYPE_CHECKING
 import networkx as nx
 import numpy as np
 import pytest
-from graphix import Measurement, OpenGraph
-from graphix.fundamentals import ANGLE_PI, Plane
-from graphix.sim import Statevector
-from graphix.states import PlanarState
+from graphix import ANGLE_PI, Measurement, OpenGraph, PlanarState, Plane, Statevector
 from numpy.random import PCG64, Generator
 
-from veriphix.secrets import SecretFlags, Secrets
+from veriphix import Secrets
+from veriphix.secrets import SecretFlags
 
 if TYPE_CHECKING:
     from graphix.fundamentals import Angle

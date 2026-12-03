@@ -6,20 +6,17 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import numpy as np
-from graphix import OpenGraph, angle_to_rad
-from graphix.fundamentals import ANGLE_PI, Sign
+from graphix import ANGLE_PI, OpenGraph, Pauli, Sign, Statevector, angle_to_rad
 from graphix.measurements import toggle_outcome
-from graphix.pauli import Pauli
 from graphix.rng import ensure_rng
-from graphix.sim.statevec import Statevector
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from graphix import PlanarState
     from graphix.fundamentals import Angle, ParameterizedAngle
     from graphix.measurements import Outcome
     from graphix.opengraph import _AM_co
-    from graphix.states import PlanarState
     from numpy.random import Generator
 
     from veriphix.pattern import InputNode, MeasuredNode, Node

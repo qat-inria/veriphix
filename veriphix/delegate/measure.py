@@ -6,15 +6,15 @@ import dataclasses
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from graphix.fundamentals import Axis
-from graphix.measurements import BlochMeasurement, PauliMeasurement
+from graphix import Axis, BlochMeasurement, PauliMeasurement
 from graphix.simulator import DefaultMeasureMethod
 from typing_extensions import override
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from graphix.command import BaseM, Command
+    from graphix import Command
+    from graphix.command import BaseM
     from graphix.measurements import Outcome
 
     from veriphix.pattern import MeasuredNode, Node

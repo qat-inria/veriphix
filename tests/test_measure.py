@@ -3,12 +3,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import pytest
-from graphix import PauliMeasurement
+from graphix import PauliMeasurement, Plane
 from graphix.command import M
-from graphix.fundamentals import Plane
 
+from veriphix import Secrets
 from veriphix.delegate import DelegateMeasureMethod, FixedMeasurements
-from veriphix.secrets import Secrets
 
 if TYPE_CHECKING:
     from graphix.measurements import Outcome

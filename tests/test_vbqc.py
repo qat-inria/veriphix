@@ -5,24 +5,18 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from graphix.noise_models import DepolarisingNoiseModel, NoiseModel
+from graphix import BasicStates, DepolarisingNoiseModel, NoiseModel
 from graphix.random_objects import rand_circuit
-from graphix.states import BasicStates
 from graphix_qasm_parser import OpenQASMParser
 
 from tests.test_secrets import ALL_FLAGS
-from veriphix.client import Client
-from veriphix.delegate import Runner
+from veriphix import FK12, BQPComp, Client, Runner, TestResult, TrapResult, VerificationProtocol
 from veriphix.malicious_noise_model import MaliciousNoiseModel
-from veriphix.task import BQPComp
-from veriphix.verify import VerificationProtocol
-from veriphix.verify.protocol import TestResult, TrapResult
-from veriphix.verify.strategy import FK12
 
 if TYPE_CHECKING:
     import numpy as np
+    from graphix import Pattern
     from graphix.measurements import Outcome
-    from graphix.pattern import Pattern
     from numpy.random import Generator
 
     from veriphix.secrets import SecretFlags

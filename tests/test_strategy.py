@@ -15,20 +15,20 @@ from graphix.rng import ensure_rng
 from stim import PauliString
 
 from tests.test_vbqc import load_pattern_from_circuit
-from veriphix.client import Client
-from veriphix.delegate import Runner
-from veriphix.task import BQPComp
-from veriphix.verify.protocol import TestResult, TrapResult, VerificationProtocol
-from veriphix.verify.strategy import (
+from veriphix import (
     FK12,
+    BQPComp,
+    Client,
     Dummyless,
-    EnumeratedTestSampler,
-    RandomTestSampler,
     RandomTraps,
-    Test,
-    TestSampler,
+    Runner,
+    TestResult,
+    TrapResult,
+    VerificationProtocol,
     VerificationStrategy,
 )
+from veriphix.verify import RandomTestSampler, Test
+from veriphix.verify.strategy import EnumeratedTestSampler, TestSampler
 
 if TYPE_CHECKING:
     from numpy.random import Generator

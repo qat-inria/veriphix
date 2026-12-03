@@ -10,9 +10,9 @@ from graphix.simulator import PrepareMethod
 if TYPE_CHECKING:
     from typing import TypeVar
 
+    from graphix import Statevector
     from graphix.command import BaseN
-    from graphix.sim.base_backend import Backend
-    from graphix.sim.statevec import Statevector
+    from graphix.sim import Backend
     from numpy.random import Generator
 
     from veriphix.pattern import Node

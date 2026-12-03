@@ -5,10 +5,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, assert_never
 
 import numpy as np
-from graphix import Plane
+from graphix import BasicStates, Pauli, Plane
 from graphix.fundamentals import IXYZ_VALUES
-from graphix.pauli import Pauli
-from graphix.states import BasicStates
 
 from veriphix.delegate import (
     ComputationMeasurements,
@@ -21,22 +19,22 @@ from veriphix.delegate import (
 )
 from veriphix.pattern import DelegablePattern
 from veriphix.secrets import SecretFlags, Secrets
-from veriphix.verify.protocol import ProtocolOutcome, Round, VerificationProtocol
+from veriphix.verify import Round, VerificationProtocol
+from veriphix.verify.protocol import ProtocolOutcome
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping, Sequence
     from collections.abc import Set as AbstractSet
     from typing import TypeVar
 
-    from graphix.pattern import Pattern
-    from graphix.states import PlanarState
+    from graphix import Pattern, PlanarState
     from numpy.random import Generator
     from stim import PauliString
 
     from veriphix.delegate.measure import MeasurementPlan
     from veriphix.pattern import Node
+    from veriphix.verify import Test
     from veriphix.verify.protocol import Row, TestOr
-    from veriphix.verify.strategy import Test
 
     _StateT = TypeVar("_StateT")
 

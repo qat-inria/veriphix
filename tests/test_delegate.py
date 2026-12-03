@@ -4,22 +4,12 @@ from typing import TYPE_CHECKING, cast
 
 import networkx as nx
 import pytest
-from graphix import Pattern
+from graphix import Axis, BasicStates, Pattern, PlanarState, Statevector
 from graphix.command import BaseM, N
-from graphix.fundamentals import Axis
-from graphix.sim.statevec import Statevector
-from graphix.states import BasicStates, PlanarState
 
-from veriphix.delegate import (
-    DelegateMeasureMethod,
-    DelegatePrepareMethod,
-    FixedMeasurements,
-    Runnable,
-    Runner,
-    delegate,
-)
-from veriphix.secrets import Secrets
-from veriphix.verify.strategy import Test
+from veriphix import Runner, Secrets
+from veriphix.delegate import DelegateMeasureMethod, DelegatePrepareMethod, FixedMeasurements, Runnable, delegate
+from veriphix.verify import Test
 
 if TYPE_CHECKING:
     from graphix.command import CommandType

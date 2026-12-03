@@ -1,9 +1,8 @@
 from __future__ import annotations
 
 import pytest
+from graphix import BasicStates, PlanarState, Statevector, StatevectorBackend
 from graphix.command import N
-from graphix.sim.statevec import Statevector, StatevectorBackend
-from graphix.states import BasicStates, PlanarState
 
 from veriphix.delegate import DelegatePrepareMethod
 
