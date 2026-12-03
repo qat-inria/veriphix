@@ -1,22 +1,24 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 import networkx as nx
 import numpy as np
 import pytest
-from graphix import BasicStates, Pattern
+from graphix import BasicStates
 from graphix._linalg import MatGF2
 from graphix.random_objects import rand_circuit
-from graphix_qasm_parser import OpenQASMParser
+from graphix.rng import ensure_rng
 from stim import PauliString
 
+from tests.test_vbqc import load_pattern_from_circuit
 from veriphix.client import ClientV2
 from veriphix.delegate import Runner
 from veriphix.task import BQPComp
-from veriphix.verify.protocol import VerificationProtocol
+from veriphix.verify.protocol import TestResult, TrapResult, VerificationProtocol
 from veriphix.verify.strategy import (
     FK12,
     Dummyless,
@@ -24,6 +26,7 @@ from veriphix.verify.strategy import (
     RandomTestSampler,
     RandomTraps,
     Test,
+    TestSampler,
     VerificationStrategy,
 )
 
@@ -33,9 +36,41 @@ if TYPE_CHECKING:
     from veriphix.verify.strategy import Graph
 
 
+@dataclass
+class CustomTestSampler(TestSampler):
+    """A custom test sampler that generates multi-qubit traps of random size.
+
+    Each test consists of a single multi-qubit trap. The trap size is
+    drawn uniformly from ``[0, n)`` and the trap nodes are then drawn
+    as a uniform subset of that size without replacement (so, unlike
+    :class:`RandomTestSampler`, the size-0 / empty trap is possible and
+    subsets are not uniformly distributed over all non-empty subsets).
+    """
+
+    graph: Graph
+
+    @override
+    def sample_test(self, rng: Generator | None = None, *, stacklevel: int = 1) -> Test:
+        """Sample a test with a single uniform-size, uniform-subset trap."""
+        rng = ensure_rng(rng, stacklevel=stacklevel + 1)
+        nodes = list(self.graph.nodes)
+        n = len(nodes)
+        trap_size = rng.integers(n)
+        random_nodes = [nodes[i] for i in rng.choice(n, size=trap_size, replace=False)]
+        return Test(graph=self.graph, traps=frozenset({frozenset(random_nodes)}))
+
+
+class CustomStrategy(VerificationStrategy):
+    """Strategy built on :class:`CustomTestSampler`."""
+
+    @override
+    def build_sampler(self, graph: Graph) -> TestSampler:
+        return CustomTestSampler(graph)
+
+
 class TestStrategies:
     @pytest.mark.parametrize("strategy", (FK12(), Dummyless()))
-    def test_enumerated_test_workflow(self, fx_rng: Generator, strategy: VerificationStrategy) -> None:
+    def test_enumerated_test_generation(self, fx_rng: Generator, strategy: VerificationStrategy) -> None:
         nqubits = 3
         depth = 5
         circuit = rand_circuit(nqubits, depth, fx_rng)
@@ -49,7 +84,7 @@ class TestStrategies:
         assert test in sampler.tests
         assert isinstance(test.stabilizer, PauliString)
 
-    def test_random_test_workflow(self, fx_rng: Generator) -> None:
+    def test_random_test_generation(self, fx_rng: Generator) -> None:
         nqubits = 3
         depth = 5
         circuit = rand_circuit(nqubits, depth, fx_rng)
@@ -79,18 +114,32 @@ class TestStrategies:
         outcome = client.run_protocol(task.pattern, input_state, protocol, runner, fx_rng)
         assert protocol.decide(outcome, threshold=0)
 
+    def test_custom_strategy_noiseless(self, fx_rng: Generator) -> None:
+        nqubits = 3
+        depth = 5
+        circuit = rand_circuit(nqubits, depth, fx_rng)
+        pattern = circuit.transpile().pattern
+
+        client = ClientV2()
+        task = BQPComp(pattern, index=0)
+        protocol = VerificationProtocol(n_comp=20, n_test=40, strategy=CustomStrategy())
+        runner = Runner(rng=fx_rng)
+        input_state = [BasicStates.PLUS for _ in pattern.input_nodes]
+
+        outcome = client.run_protocol(task.pattern, input_state, protocol, runner, fx_rng)
+
+        for trap_results in protocol.extract_trap_results(outcome).values():
+            assert all(result == TrapResult.Pass for result in trap_results.values())
+
+        for test_result in protocol.extract_test_results(outcome).values():
+            assert test_result == TestResult.Pass
+
     @pytest.mark.parametrize("manual", (False,))
     def test_FK12(self, manual: bool) -> None:
-        parser = OpenQASMParser()
-
-        def load_pattern_from_circuit(circuit_label: str) -> Pattern:
-            circuit = parser.parse_file(Path("tests/test_circuits") / circuit_label)
-            pattern = circuit.transpile().pattern
-            return pattern.minimize_space()
-
         with Path("tests/test_circuits/table.json").open() as f:
             table = json.load(f)
             circuits = list(table.keys())
+
         pattern = load_pattern_from_circuit(circuit_label=circuits[0])
         graph = pattern.to_opengraph().graph
 
