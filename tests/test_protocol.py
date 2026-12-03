@@ -27,7 +27,7 @@ class TestProtocol:
         """Test that a test round fails if and only if at least one of its traps fails."""
         test = generate_test()
         outcome = ProtocolOutcome(np.array([row]), {0: test}, {0: 0, 1: 1, 2: 2})
-        assert VerificationProtocol(n_comp=0, n_test=1).extract_test_results(outcome) == {0: (test, expected)}
+        assert VerificationProtocol(n_comp=0, n_test=1).extract_test_results(outcome) == {0: expected}
 
     @pytest.mark.parametrize(("threshold", "expected"), [(0.4, False), (0.5, True)])
     def test_decide(self, threshold: float, expected: bool) -> None:

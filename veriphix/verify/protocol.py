@@ -132,11 +132,11 @@ class VerificationProtocol:
             ``True`` if the delegation is accepted.
         """
         test_results = self.extract_test_results(delegation_outcome)
-        return bool(np.mean([val for _, val in test_results.values()]) <= threshold)
+        return bool(np.mean(list(test_results.values())) <= threshold)
 
     def extract_trap_results(
         self, delegation_outcome: ProtocolOutcome
-    ) -> dict[Row, tuple[Test, dict[Trap, TrapResult]]]:
+    ) -> dict[Row, dict[Trap, TrapResult]]:
         """Return the result of each trap of each test round.
 
         A trap fails if the parity of the outcomes of its nodes differs from
@@ -149,10 +149,11 @@ class VerificationProtocol:
 
         Returns
         -------
-        dict[Row, tuple[Test, dict[Trap, TrapResult]]]
-            The test of each test row and the result of each of its traps.
+        dict[Row, dict[Trap, TrapResult]]
+            The result of each trap of each test row. The test of a row is
+            available from ``delegation_outcome.test_rows``.
         """
-        results: dict[Row, tuple[Test, dict[Trap, TrapResult]]] = {}
+        results: dict[Row, dict[Trap, TrapResult]] = {}
 
         for row, test in delegation_outcome.test_rows.items():
             trap_result: dict[Trap, TrapResult] = {}
@@ -161,11 +162,11 @@ class VerificationProtocol:
                 outcomes = delegation_outcome.outcome_table[row, trap_idx]
                 trap_outcome = np.sum(outcomes) % 2 ^ (test.stabilizer.sign == -1)
                 trap_result[trap] = TrapResult(int(trap_outcome))
-            results[row] = test, trap_result
+            results[row] = trap_result
 
         return results
 
-    def extract_test_results(self, delegation_outcome: ProtocolOutcome) -> dict[Row, tuple[Test, TestResult]]:
+    def extract_test_results(self, delegation_outcome: ProtocolOutcome) -> dict[Row, TestResult]:
         """Return the result of each test round.
 
         Parameters
@@ -175,13 +176,14 @@ class VerificationProtocol:
 
         Returns
         -------
-        dict[Row, tuple[Test, TestResult]]
-            The test of each test row and its result.
+        dict[Row, TestResult]
+            The result of each test row. The test of a row is available
+            from ``delegation_outcome.test_rows``.
         """
-        results: dict[Row, tuple[Test, TestResult]] = {}
+        results: dict[Row, TestResult] = {}
 
         trap_results = self.extract_trap_results(delegation_outcome)
-        for row, (test, trap_result) in trap_results.items():
-            results[row] = test, TestResult(any(trap_result.values()))  # fails if any trap fails
+        for row, trap_result in trap_results.items():
+            results[row] = TestResult(any(trap_result.values()))  # fails if any trap fails
 
         return results

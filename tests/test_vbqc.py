@@ -51,10 +51,10 @@ class TestVBQC:
 
         outcome = client.run_protocol(task.pattern, input_state, protocol, runner, fx_rng)
 
-        for _, trap_results in protocol.extract_trap_results(outcome).values():
+        for trap_results in protocol.extract_trap_results(outcome).values():
             assert all(result == TrapResult.Pass for result in trap_results.values())
 
-        for _, test_result in protocol.extract_test_results(outcome).values():
+        for test_result in protocol.extract_test_results(outcome).values():
             assert test_result == TestResult.Pass
 
     @pytest.mark.parametrize("flags", ALL_FLAGS)
@@ -99,7 +99,7 @@ class TestVBQC:
         runner = Runner(noise_model=noise_model, rng=fx_rng)
         outcome = client.run_protocol(task.pattern, input_state, protocol, runner, fx_rng)
 
-        for _, trap_results in protocol.extract_trap_results(outcome).values():
+        for trap_results in protocol.extract_trap_results(outcome).values():
             assert all(result == TrapResult.Pass for result in trap_results.values())
 
     @pytest.mark.parametrize("noise_model_name", ["depolarising", "malicious"])
@@ -139,7 +139,7 @@ class TestVBQC:
         outcome = client.run_protocol(task.pattern, input_state, protocol, runner, fx_rng)
 
         failures = 0
-        for _, test_result in protocol.extract_test_results(outcome).values():
+        for test_result in protocol.extract_test_results(outcome).values():
             if test_result == TestResult.Fail:
                 failures += 1
 

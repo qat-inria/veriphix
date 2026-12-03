@@ -128,10 +128,10 @@ class TestStrategies:
 
         outcome = client.run_protocol(task.pattern, input_state, protocol, runner, fx_rng)
 
-        for _, trap_results in protocol.extract_trap_results(outcome).values():
+        for trap_results in protocol.extract_trap_results(outcome).values():
             assert all(result == TrapResult.Pass for result in trap_results.values())
 
-        for _, test_result in protocol.extract_test_results(outcome).values():
+        for test_result in protocol.extract_test_results(outcome).values():
             assert test_result == TestResult.Pass
 
     @pytest.mark.parametrize("manual", (False,))
