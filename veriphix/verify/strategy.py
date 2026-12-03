@@ -69,6 +69,9 @@ class Test:
         """
         return build_stabilizer(self.traps, self.graph, self.meas_basis)
 
+# Tell pytest that Test is not a test suite
+Test.__test__ = False       # type: ignore [attr-defined]
+
 
 def get_graph_clifford_structure(graph: Graph) -> Tableau:
     """Build the Clifford tableau corresponding to a graph state.

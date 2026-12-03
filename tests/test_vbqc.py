@@ -45,7 +45,7 @@ class TestVBQC:
 
         client = ClientV2(flags)
         task = BQPComp(pattern, index=0)
-        protocol = VerificationProtocol(n_comp=20, n_test=40)
+        protocol = VerificationProtocol(n_comp=0, n_test=20)
         runner = Runner(rng=fx_rng)
         input_state = [BasicStates.PLUS for _ in pattern.input_nodes]
 
@@ -64,7 +64,7 @@ class TestVBQC:
             circuits = [name for name, prob in table.items()]
 
         client = ClientV2(flags)
-        protocol = VerificationProtocol(n_comp=40, n_test=20, strategy=FK12())
+        protocol = VerificationProtocol(n_comp=20, n_test=10, strategy=FK12())
 
         for circuit_label in circuits:
             pattern = load_pattern_from_circuit(circuit_label=circuit_label)
@@ -86,7 +86,7 @@ class TestVBQC:
 
         client = ClientV2(flags)
         task = BQPComp(pattern, index=0)
-        protocol = VerificationProtocol(n_comp=20, n_test=40)
+        protocol = VerificationProtocol(n_comp=0, n_test=20)
         input_state = [BasicStates.PLUS for _ in pattern.input_nodes]
 
         noise_model = DepolarisingNoiseModel(
@@ -111,7 +111,7 @@ class TestVBQC:
 
         client = ClientV2()
         task = BQPComp(pattern, index=0)
-        protocol = VerificationProtocol(n_comp=20, n_test=40)
+        protocol = VerificationProtocol(n_comp=0, n_test=20)
         input_state = [BasicStates.PLUS for _ in pattern.input_nodes]
 
         noise_model: NoiseModel

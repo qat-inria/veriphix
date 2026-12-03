@@ -34,6 +34,8 @@ class TestResult(IntEnum):
         return TestResult.Fail if outcome else TestResult.Pass
 
 
+# Tell pytest that TestResult is not a test suite
+TestResult.__test__ = False     # type: ignore [attr-defined]
 TrapResult = TestResult
 
 
