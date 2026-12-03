@@ -70,7 +70,7 @@ class CustomStrategy(VerificationStrategy):
 
 class TestStrategies:
     @pytest.mark.parametrize("strategy", (FK12(), Dummyless()))
-    def test_enumerated_test_workflow(self, fx_rng: Generator, strategy: VerificationStrategy) -> None:
+    def test_enumerated_test_generation(self, fx_rng: Generator, strategy: VerificationStrategy) -> None:
         nqubits = 3
         depth = 5
         circuit = rand_circuit(nqubits, depth, fx_rng)
@@ -84,7 +84,7 @@ class TestStrategies:
         assert test in sampler.tests
         assert isinstance(test.stabilizer, PauliString)
 
-    def test_random_test_workflow(self, fx_rng: Generator) -> None:
+    def test_random_test_generation(self, fx_rng: Generator) -> None:
         nqubits = 3
         depth = 5
         circuit = rand_circuit(nqubits, depth, fx_rng)
