@@ -509,7 +509,6 @@ class ClientV2:
 
         computation_states_mapping = ClientV2.generate_computation_states(delegable_pattern.public, input_state)
         computation_plan = ComputationMeasurements(delegable_pattern.measurements)
-        test_plan = FixedMeasurements()  # Traps are checked in the X basis
         graph = delegable_pattern.open_graph.graph
         nodes = graph.nodes
         sampler = protocol.strategy.build_sampler(graph)
@@ -523,9 +522,10 @@ class ClientV2:
                 case Round.Test:
                     test = sampler.sample_test(rng, stacklevel=stacklevel + 1)
                     test_states_mapping = ClientV2.generate_test_states(nodes, test.stabilizer)  # Unblinded states
+                    measurement_plan = FixedMeasurements(test.measurement_basis)
                     yield (
                         self.build_runnable(
-                            delegable_pattern, test_states_mapping, test_plan, rng, stacklevel=stacklevel + 1
+                            delegable_pattern, test_states_mapping, measurement_plan, rng, stacklevel=stacklevel + 1
                         ),
                         test,
                     )

@@ -1,23 +1,23 @@
 from __future__ import annotations
 
-from graphix import BasicStates
-from graphix.random_objects import rand_circuit
 import networkx as nx
 import numpy as np
-from numpy.random import PCG64, Generator
 import pytest
+from graphix import BasicStates
+from graphix.fundamentals import Axis
+from graphix.random_objects import rand_circuit
+from numpy.random import PCG64, Generator
 
 from veriphix import Runner
 from veriphix.client import ClientV2
 from veriphix.task import BQPComp
-from veriphix.verify.protocol import ProtocolOutcome, VerificationProtocol
-from veriphix.verify.protocol import TestResult
+from veriphix.verify.protocol import ProtocolOutcome, TestResult, VerificationProtocol
 from veriphix.verify.strategy import Test
 
 
 def generate_test() -> Test:
     """Test on a path graph ``0-1-2`` with traps ``{0}`` and ``{2}``, of stabilizer ``+XZX``."""
-    return Test(graph=nx.path_graph(3), traps=frozenset({frozenset({0}), frozenset({2})}))
+    return Test(graph=nx.path_graph(3), traps=frozenset({frozenset({0}), frozenset({2})}), measurement_basis=Axis.X)
 
 
 class TestProtocol:
@@ -46,7 +46,7 @@ class TestProtocol:
         assert VerificationProtocol(n_comp=0, n_test=2).decide(outcome, threshold) is expected
 
     @pytest.mark.parametrize("jumps", range(1, 5))
-    def test_extract_trap_results(self,  fx_bg: PCG64, jumps: int) -> None:
+    def test_extract_trap_results(self, fx_bg: PCG64, jumps: int) -> None:
         nqubits = 3
         depth = 5
         rng = Generator(fx_bg.jumped(jumps))
@@ -59,6 +59,6 @@ class TestProtocol:
         input_state = [BasicStates.PLUS for _ in pattern.input_nodes]
 
         outcome = ClientV2().run_protocol(task.pattern, input_state, protocol, runner, rng)
-        for round, trap_results in protocol.extract_trap_results(outcome).items():
-            test = outcome.test_rows[round]
+        for round_row, trap_results in protocol.extract_trap_results(outcome).items():
+            test = outcome.test_rows[round_row]
             assert test.traps == frozenset(trap_results.keys())

@@ -35,7 +35,7 @@ class TestResult(IntEnum):
 
 
 # Tell pytest that TestResult is not a test suite
-TestResult.__test__ = False     # type: ignore [attr-defined]
+TestResult.__test__ = False  # type: ignore [attr-defined]
 TrapResult = TestResult
 
 
@@ -134,9 +134,7 @@ class VerificationProtocol:
         test_results = self.extract_test_results(delegation_outcome)
         return bool(np.mean(list(test_results.values())) <= threshold)
 
-    def extract_trap_results(
-        self, delegation_outcome: ProtocolOutcome
-    ) -> dict[Row, dict[Trap, TrapResult]]:
+    def extract_trap_results(self, delegation_outcome: ProtocolOutcome) -> dict[Row, dict[Trap, TrapResult]]:
         """Return the result of each trap of each test round.
 
         A trap fails if the parity of the outcomes of its nodes differs from

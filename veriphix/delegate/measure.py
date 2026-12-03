@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import dataclasses
-from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from graphix.clifford import Clifford
-from graphix.measurements import BlochMeasurement, Measurement
-from graphix.simulator import MeasureMethod, DefaultMeasureMethod
+from graphix.fundamentals import Axis
+from graphix.measurements import BlochMeasurement, PauliMeasurement
+from graphix.simulator import DefaultMeasureMethod
 from typing_extensions import override
 
 if TYPE_CHECKING:
@@ -21,15 +20,11 @@ if TYPE_CHECKING:
     from veriphix.pattern import MeasuredNode, Node
     from veriphix.secrets import Secrets
 
+    type MeasurementPlan = ComputationMeasurements | FixedMeasurements
 
-class MeasurementPlan(ABC):
-    """Unblinded measurements of a single round.
-
-    Blinding is applied by :class:`DelegateMeasureMethod`.
-    """
 
 @dataclass(frozen=True)
-class ComputationMeasurements(MeasurementPlan):
+class ComputationMeasurements:
     """Measurements of a computation round.
 
     Each measurement of the private pattern is adapted to the decoded outcomes
@@ -45,21 +40,24 @@ class ComputationMeasurements(MeasurementPlan):
     m_cmds: Mapping[MeasuredNode, Command.M]
 
 
-
 @dataclass(frozen=True)
-class FixedMeasurements(MeasurementPlan):
+class FixedMeasurements:
     """Measurements independent of past outcomes, identical for every node.
 
     This plan is used in test rounds.
 
     Attributes
     ----------
-    fixed : Measurement
-        The measurement applied to every node. Test rounds use the default
-        ``X`` measurement, the basis in which traps are checked.
+    basis : Axis
+        The measurement basis applied to every node. Defaults to `Axis.X`.
     """
 
-    fixed: Measurement = Measurement.X
+    basis: Axis = Axis.X
+
+    @property
+    def measurement(self) -> PauliMeasurement:
+        return PauliMeasurement(self.basis)
+
 
 @dataclass
 class DelegateMeasureMethod(DefaultMeasureMethod):
@@ -103,9 +101,7 @@ class DelegateMeasureMethod(DefaultMeasureMethod):
             case ComputationMeasurements():
                 measurement = super().describe_measurement(self.plan.m_cmds[cmd.node])
             case FixedMeasurements():
-                measurement = self.plan.fixed
-            case _:
-                raise ValueError(f"Unvalid plan type {type(self.plan)}")
+                measurement = self.plan.measurement
 
         bloch = measurement.to_bloch()
         blind_angle = self.secrets.blind_angle(cmd.node, bloch.angle)

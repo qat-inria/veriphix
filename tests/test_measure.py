@@ -1,15 +1,19 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
+from graphix import PauliMeasurement
 from graphix.command import M
 from graphix.fundamentals import Plane
-from graphix.measurements import Measurement, Outcome
 
-from veriphix.delegate import ComputationMeasurements, DelegateMeasureMethod, FixedMeasurements
+from veriphix.delegate import DelegateMeasureMethod, FixedMeasurements
 from veriphix.secrets import Secrets
 
+if TYPE_CHECKING:
+    from graphix.measurements import Outcome
+
 NODE = 0
-ANGLE = 0.25
 THETA = 0.5
 
 
@@ -24,26 +28,19 @@ def generate_secrets(a: bool, r: bool) -> Secrets:
 
 
 class TestMeasure:
-    @pytest.mark.parametrize("s", [0, 1])
-    @pytest.mark.parametrize("t", [0, 1])
-    def test_computation_measurements(self, s: Outcome, t: Outcome) -> None:
-        """Test that the measurement angle is corrected by the parity of the ``s`` and ``t`` domains."""
-        m_cmd = M(node=2, measurement=Measurement.XY(ANGLE), s_domain={0}, t_domain={1})
-        plan = ComputationMeasurements({2: m_cmd})
-        measurement = plan.measurement(2, {0: s, 1: t})
-        expected = Measurement.XY(((-1) ** s * ANGLE + t) % 2)
-        assert measurement.isclose(expected)
-
+    @pytest.mark.parametrize("test_measurement", [PauliMeasurement.X, PauliMeasurement.Y])
     @pytest.mark.parametrize("a", [True, False], ids=["a", ""])
     @pytest.mark.parametrize("r", [True, False], ids=["r", ""])
-    def test_describe_measurement(self, a: bool, r: bool) -> None:
+    def test_describe_measurement(self, a: bool, r: bool, test_measurement: PauliMeasurement) -> None:
         """Test that the Server receives the angle ``(-1)^a phi + theta`` in the plane of the planned measurement."""
+        test_axis = test_measurement.axis
+        test_angle = test_measurement.to_bloch().angle
         secrets = generate_secrets(a, r)
-        measure_method = DelegateMeasureMethod(secrets, FixedMeasurements(Measurement.XY(ANGLE)))
+        measure_method = DelegateMeasureMethod(secrets, FixedMeasurements(test_axis))
         blinded = measure_method.describe_measurement(M(node=NODE))
         sign = -1 if NODE in secrets.a else 1
         assert blinded.plane == Plane.XY
-        assert blinded.angle == pytest.approx(sign * ANGLE + THETA)
+        assert blinded.angle == pytest.approx(sign * test_angle + THETA)
 
     @pytest.mark.parametrize("outcome", [0, 1])
     @pytest.mark.parametrize("a", [True, False], ids=["a", "-"])

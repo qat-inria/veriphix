@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, override
 import networkx as nx
 import numpy as np
 import pytest
-from graphix import BasicStates
+from graphix import Axis, BasicStates
 from graphix._linalg import MatGF2
 from graphix.random_objects import rand_circuit
 from graphix.rng import ensure_rng
@@ -57,14 +57,14 @@ class CustomTestSampler(TestSampler):
         n = len(nodes)
         trap_size = rng.integers(n)
         random_nodes = [nodes[i] for i in rng.choice(n, size=trap_size, replace=False)]
-        return Test(graph=self.graph, traps=frozenset({frozenset(random_nodes)}))
+        return Test(graph=self.graph, traps=frozenset({frozenset(random_nodes)}), measurement_basis=Axis.X)
 
 
 class CustomStrategy(VerificationStrategy):
     """Strategy built on :class:`CustomTestSampler`."""
 
     @override
-    def build_sampler(self, graph: Graph) -> TestSampler:
+    def build_sampler(self, graph: Graph, measurement_basis: Axis = Axis.X) -> TestSampler:
         return CustomTestSampler(graph)
 
 

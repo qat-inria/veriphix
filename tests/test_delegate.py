@@ -6,7 +6,7 @@ import networkx as nx
 import pytest
 from graphix import Pattern
 from graphix.command import BaseM, N
-from graphix.measurements import Measurement, Outcome
+from graphix.fundamentals import Axis
 from graphix.sim.statevec import Statevector
 from graphix.states import BasicStates, PlanarState
 
@@ -23,6 +23,7 @@ from veriphix.verify.strategy import Test as StrategyTest
 
 if TYPE_CHECKING:
     from graphix.command import CommandType
+    from graphix.measurements import Outcome
     from numpy.random import Generator
 
 
@@ -39,7 +40,7 @@ def generate_runnable(state: PlanarState, quantum_output: bool = False) -> Runna
         cmds.append(cast("CommandType", BaseM(node=1)))
 
     secrets = Secrets(r=frozenset(), a=frozenset(), theta={0: 0, 1: 0}, decoding_r=frozenset())
-    measure_method = DelegateMeasureMethod(secrets, FixedMeasurements(Measurement.Z))
+    measure_method = DelegateMeasureMethod(secrets, FixedMeasurements(Axis.Z))
     return Runnable(Pattern(input_nodes=[0], cmds=cmds), measure_method, DelegatePrepareMethod(bank))
 
 
@@ -52,7 +53,7 @@ class TestDelegate:
     def test_delegate(self, fx_rng: Generator) -> None:
         """Test that test runs are yielded with their test and computation runs alone."""
         runnable = generate_runnable(BasicStates.ONE)
-        test = StrategyTest(graph=nx.Graph(), traps=frozenset())
+        test = StrategyTest(graph=nx.Graph(), traps=frozenset(), measurement_basis=Axis.X)
         results = list(delegate(iter([runnable, (runnable, test)]), Runner(rng=fx_rng)))
         expected_result = {0: 1, 1: 1}
         assert results == [expected_result, (expected_result, test)]

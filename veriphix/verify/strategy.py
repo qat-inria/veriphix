@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from functools import cached_property, reduce
 from operator import mul
 from typing import TYPE_CHECKING, override
@@ -52,7 +52,11 @@ class Test:
 
     graph: Graph
     traps: frozenset[Trap]
-    meas_basis: Axis = field(default=Axis.X)
+    measurement_basis: Axis
+
+    def __post_init__(self) -> None:
+        if self.measurement_basis != Axis.X:
+            raise NotImplementedError("Current protocols only support tests with X-measured traps.")
 
     @cached_property  # It seems that we are calling .stablizer once
     def stabilizer(self) -> PauliString:
@@ -67,10 +71,11 @@ class Test:
             The stabilizer corresponding to the test, of length equal
             to the number of nodes in the graph.
         """
-        return build_stabilizer(self.traps, self.graph, self.meas_basis)
+        return build_stabilizer(self.traps, self.graph, self.measurement_basis)
+
 
 # Tell pytest that Test is not a test suite
-Test.__test__ = False       # type: ignore [attr-defined]
+Test.__test__ = False  # type: ignore [attr-defined]
 
 
 def get_graph_clifford_structure(graph: Graph) -> Tableau:
@@ -275,6 +280,7 @@ class RandomTestSampler(TestSampler):
     """
 
     graph: Graph
+    measurement_basis: Axis
 
     @override
     def sample_test(self, rng: Generator | None = None, *, stacklevel: int = 1) -> Test:
@@ -308,7 +314,7 @@ class RandomTestSampler(TestSampler):
                 break
         random_nodes: frozenset[int] = frozenset(node for node, b in zip(nodes, bits, strict=True) if b)
 
-        return Test(graph=self.graph, traps=frozenset({random_nodes}))
+        return Test(graph=self.graph, traps=frozenset({random_nodes}), measurement_basis=self.measurement_basis)
 
 
 class GraphStabilizer:
@@ -434,6 +440,7 @@ def odd_pair_generators_bfs(
     return generators
 
 
+@dataclass(frozen=True)
 class VerificationStrategy(ABC):
     """Abstract base class for a verification strategy.
 
@@ -447,7 +454,7 @@ class VerificationStrategy(ABC):
     """
 
     @abstractmethod
-    def build_sampler(self, graph: Graph) -> TestSampler:
+    def build_sampler(self, graph: Graph, measurement_basis: Axis = Axis.X) -> TestSampler:
         """Build a test sampler for the given graph.
 
         Parameters
@@ -462,7 +469,7 @@ class VerificationStrategy(ABC):
         """
 
 
-@dataclass
+@dataclass(frozen=True)
 class Dummyless(VerificationStrategy):
     """Dummyless verification strategy using graph stabilizer generators.
 
@@ -494,7 +501,7 @@ class Dummyless(VerificationStrategy):
     odd_pair_generator: OddPairGeneratorFn = odd_pair_generators_bfs
 
     @override
-    def build_sampler(self, graph: Graph) -> EnumeratedTestSampler:
+    def build_sampler(self, graph: Graph, measurement_basis: Axis = Axis.X) -> EnumeratedTestSampler:
         """Build a sampler containing all dummyless test generators.
 
         Constructs the full set of stabilizer generators for the
@@ -534,12 +541,15 @@ class Dummyless(VerificationStrategy):
         generators.extend(self.odd_pair_generator(graph, stabdict, rfull))
 
         # Step 4: create tests — each generator's node_indices form one multi-qubit trap
-        tests: list[Test] = [Test(graph=graph, traps=frozenset({frozenset(gs.node_indices)})) for gs in generators]
+        tests: list[Test] = [
+            Test(graph=graph, traps=frozenset({frozenset(gs.node_indices)}), measurement_basis=measurement_basis)
+            for gs in generators
+        ]
 
         return EnumeratedTestSampler(tests)
 
 
-@dataclass
+@dataclass(frozen=True)
 class FK12(VerificationStrategy):
     """Graph colouring verification strategy according to [FK12].
 
@@ -577,7 +587,7 @@ class FK12(VerificationStrategy):
     manual_coloring: Sequence[set[Node]] | None = None
 
     @override
-    def build_sampler(self, graph: Graph) -> EnumeratedTestSampler:
+    def build_sampler(self, graph: Graph, measurement_basis: Axis = Axis.X) -> EnumeratedTestSampler:
         """Build a sampler with one test per color in the graph colouring.
 
         Creates one test for each color class. The trap for a test is
@@ -628,14 +638,18 @@ class FK12(VerificationStrategy):
 
         # Create the tests : one per color
         tests: list[Test] = [
-            Test(graph=graph, traps=frozenset(frozenset([colored_node]) for colored_node in nodes_by_color[color]))
+            Test(
+                graph=graph,
+                traps=frozenset(frozenset([colored_node]) for colored_node in nodes_by_color[color]),
+                measurement_basis=measurement_basis,
+            )
             for color in colors
         ]
 
         return EnumeratedTestSampler(tests)
 
 
-@dataclass
+@dataclass(frozen=True)
 class RandomTraps(VerificationStrategy):
     """Random trap verification strategy.
 
@@ -649,7 +663,7 @@ class RandomTraps(VerificationStrategy):
     """
 
     @override
-    def build_sampler(self, graph: Graph) -> RandomTestSampler:
+    def build_sampler(self, graph: Graph, measurement_basis: Axis = Axis.X) -> RandomTestSampler:
         """Build a random trap test sampler for the given graph.
 
         Parameters
@@ -664,4 +678,4 @@ class RandomTraps(VerificationStrategy):
             fly. Each test contains one multi-qubit trap formed by a
             random non-empty subset of graph nodes.
         """
-        return RandomTestSampler(graph)
+        return RandomTestSampler(graph, measurement_basis)
