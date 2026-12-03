@@ -47,6 +47,7 @@ class TestProtocol:
 
     @pytest.mark.parametrize("jumps", range(1, 5))
     def test_extract_trap_results(self, fx_bg: PCG64, jumps: int) -> None:
+        """Test that each test round has one result per trap of its test."""
         nqubits = 3
         depth = 5
         rng = Generator(fx_bg.jumped(jumps))

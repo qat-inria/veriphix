@@ -46,8 +46,14 @@ class Test:
     traps : frozenset[Trap]
         The set of traps to measure. Each trap is a set of node
         indices representing a (possibly multi-qubit) trap.
-    meas_basis : Axis, default=Axis.X
+    measurement_basis : Axis
         The measurement basis in which the traps are measured.
+
+    Raises
+    ------
+    NotImplementedError
+        If ``measurement_basis`` is not ``Axis.X``, the only basis
+        supported by the current protocols.
     """
 
     graph: Graph
@@ -277,6 +283,8 @@ class RandomTestSampler(TestSampler):
     ----------
     graph : Graph
         The entanglement graph from which trap nodes are sampled.
+    measurement_basis : Axis
+        The basis in which the traps of the sampled tests are measured.
     """
 
     graph: Graph
@@ -461,6 +469,8 @@ class VerificationStrategy(ABC):
         ----------
         graph : Graph
             The entanglement (resource) graph to verify.
+        measurement_basis : Axis, default=Axis.X
+            The basis in which the traps of the sampled tests are measured.
 
         Returns
         -------
@@ -511,6 +521,8 @@ class Dummyless(VerificationStrategy):
         ----------
         graph : Graph
             The entanglement (resource) graph to verify.
+        measurement_basis : Axis, default=Axis.X
+            The basis in which the traps of the sampled tests are measured.
 
         Returns
         -------
@@ -598,6 +610,8 @@ class FK12(VerificationStrategy):
         ----------
         graph : Graph
             The entanglement (resource) graph to verify.
+        measurement_basis : Axis, default=Axis.X
+            The basis in which the traps of the sampled tests are measured.
 
         Returns
         -------
@@ -670,6 +684,8 @@ class RandomTraps(VerificationStrategy):
         ----------
         graph : Graph
             The resource graph on which to generate random traps.
+        measurement_basis : Axis, default=Axis.X
+            The basis in which the traps of the sampled tests are measured.
 
         Returns
         -------

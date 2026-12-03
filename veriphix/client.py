@@ -485,7 +485,8 @@ class ClientV2:
 
         Computation rounds run the pattern on ``input_state``. Test rounds prepare
         the eigenstates of the stabilizer of a test sampled from the protocol's
-        strategy, measure every node in the ``X`` basis, and are paired with their test.
+        strategy, measure every node in the measurement basis of the test, and are
+        paired with their test.
 
         Parameters
         ----------

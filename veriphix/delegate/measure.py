@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from veriphix.pattern import MeasuredNode, Node
     from veriphix.secrets import Secrets
 
-    type MeasurementPlan = ComputationMeasurements | FixedMeasurements
+    type MeasurementPlan = ComputationMeasurements | FixedMeasurements  # Unblinded measurements of a round
 
 
 @dataclass(frozen=True)
@@ -42,20 +42,21 @@ class ComputationMeasurements:
 
 @dataclass(frozen=True)
 class FixedMeasurements:
-    """Measurements independent of past outcomes, identical for every node.
+    """Pauli measurement of every node in the same basis, independent of past outcomes.
 
     This plan is used in test rounds.
 
     Attributes
     ----------
-    basis : Axis
-        The measurement basis applied to every node. Defaults to `Axis.X`.
+    basis : Axis, default=Axis.X
+        The measurement basis of every node.
     """
 
     basis: Axis = Axis.X
 
     @property
     def measurement(self) -> PauliMeasurement:
+        """Pauli measurement along :attr:`basis`."""
         return PauliMeasurement(self.basis)
 
 
@@ -63,8 +64,9 @@ class FixedMeasurements:
 class DelegateMeasureMethod(DefaultMeasureMethod):
     """Measure method in a delegated run.
 
-    It blinds the measurements of a :class:`MeasurementPlan` before they are sent
-    to the Server and decodes the outcomes returned by the Server.
+    It blinds the measurements of a plan (:class:`ComputationMeasurements` or
+    :class:`FixedMeasurements`) before they are sent to the Server and decodes
+    the outcomes returned by the Server.
 
     Attributes
     ----------
