@@ -67,7 +67,8 @@ class DelegablePattern:
         for cmd in self.pattern.to_space_optimal_pattern():
             match cmd.kind:
                 case CommandKind.X | CommandKind.Z:
-                    continue
+                    if cmd.node not in set(self.pattern.output_nodes):
+                        raise RuntimeError("Correction command found on non-output node.")
                 case CommandKind.M:
                     public.add(cast("CommandType", BaseM(node=cmd.node)))
                 case _:

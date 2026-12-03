@@ -6,7 +6,9 @@ import pytest
 from graphix.command import CommandKind
 from graphix.random_objects import rand_circuit
 from numpy.random import Generator
+from stim import PauliString
 
+from veriphix import BQPComp, ObservableEstimation
 from veriphix.pattern import DelegablePattern
 
 if TYPE_CHECKING:
@@ -46,3 +48,18 @@ class TestDelegablePattern:
         z_byproducts = {cmd.node: cmd.domain for cmd in pattern.correction_commands() if cmd.kind == CommandKind.Z}
         assert delegable_pattern.x_byproducts == x_byproducts
         assert delegable_pattern.z_byproducts == z_byproducts
+
+    @pytest.mark.parametrize("jumps", range(1, 4))
+    def test_preprocessed_pattern(self, fx_bg: PCG64, jumps: int) -> None:
+        """Test that measurements and output corrections are those of the standardized pattern."""
+        rng = Generator(fx_bg.jumped(jumps))
+        pattern = generate_pattern(rng)
+        bqp_task = BQPComp(pattern, index=0)
+        obs_task = ObservableEstimation(pattern, PauliString("ZZ"), eps=0.1)
+
+        for task in (bqp_task, obs_task):
+            # The task stores a pre-processed pattern with no output nodes (all qubits are measured)
+            delegable_pattern = DelegablePattern.from_pattern(task.pattern)
+
+            assert task.pattern.output_nodes == delegable_pattern.public.output_nodes == []
+            assert delegable_pattern.x_byproducts == delegable_pattern.z_byproducts == {}
