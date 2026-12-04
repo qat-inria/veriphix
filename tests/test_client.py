@@ -98,14 +98,14 @@ class TestClient:
 
         pattern.standardize()
 
-        runner: Runner[Statevector] = Runner(rng=rng)
+        runner: Runner[Statevector] = Runner()
 
         delegable_pattern = DelegablePattern.from_pattern(pattern)
         client = Client(flags)
         states_mapping = client.generate_computation_states(delegable_pattern.public, input_state)
         computation_plan = ComputationMeasurements(delegable_pattern.measurements)
         runnable = client.build_runnable(delegable_pattern, states_mapping, computation_plan, rng)
-        run_result = next(delegate(iter([runnable]), runner))
+        run_result = next(delegate(iter([runnable]), runner, rng))
 
         assert runner._server is not None
         match run_result:
@@ -143,7 +143,7 @@ class TestClient:
 
         input_state = [BasicStates.PLUS] * nqubits
 
-        runner: Runner[Statevector] = Runner(rng=rng)
+        runner: Runner[Statevector] = Runner()
 
         delegable_pattern = DelegablePattern.from_pattern(pattern)
         states_mapping = Client.generate_computation_states(delegable_pattern.public, input_state)
@@ -155,7 +155,7 @@ class TestClient:
         prepare_method = DelegatePrepareMethod(secrets.blind_state_mapping(states_mapping))
         runnable = Runnable(delegable_pattern.public, measure_method, prepare_method)
 
-        run_result = next(delegate(iter([runnable]), runner))
+        run_result = next(delegate(iter([runnable]), runner, rng=rng))
 
         match run_result:
             case dict():

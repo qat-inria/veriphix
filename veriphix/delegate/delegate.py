@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast, overload
 
 from graphix import DensityMatrixBackend, StatevectorBackend
+from graphix.rng import ensure_rng
 from graphix.simulator import PatternSimulator
 
 if TYPE_CHECKING:
@@ -56,13 +57,10 @@ class Runner[StateT]:
         and :class:`DensityMatrixBackend` for noisy ones.
     noise_model : NoiseModel, optional
         Noise model of the simulation.
-    rng : Generator, optional
-        Random number generator of the simulation.
     """
 
     server_factory: Callable[[], Backend[StateT]]
     noise_model: NoiseModel | None
-    rng: Generator | None
     _server: Backend[StateT] | None  # For testing only
 
     @overload
@@ -70,7 +68,6 @@ class Runner[StateT]:
         self: Runner[Statevector],
         server_factory: None = None,
         noise_model: None = None,
-        rng: Generator | None = None,
     ) -> None: ...
 
     @overload
@@ -79,7 +76,6 @@ class Runner[StateT]:
         server_factory: None = None,
         *,
         noise_model: NoiseModel,
-        rng: Generator | None = None,
     ) -> None: ...
 
     @overload
@@ -87,24 +83,21 @@ class Runner[StateT]:
         self,
         server_factory: Callable[[], Backend[StateT]],
         noise_model: NoiseModel | None = None,
-        rng: Generator | None = None,
     ) -> None: ...
 
     def __init__(
         self,
         server_factory: Callable[[], Backend[StateT]] | None = None,
         noise_model: NoiseModel | None = None,
-        rng: Generator | None = None,
     ) -> None:
         if server_factory is None:
             default_backend = StatevectorBackend if noise_model is None else DensityMatrixBackend
             server_factory = cast("Callable[[], Backend[StateT]]", default_backend)
         self.server_factory = server_factory
         self.noise_model = noise_model
-        self.rng = rng
         self._server = None
 
-    def run(self, runnable: Runnable, stacklevel: int = 1) -> RunResult:
+    def run(self, runnable: Runnable, rng: Generator | None = None, stacklevel: int = 1) -> RunResult:
         """Execute a runnable on a fresh backend.
 
         Input nodes are initialized in their states from the preparation bank
@@ -122,6 +115,7 @@ class Runner[StateT]:
         RunResult
             A copy of the decoded outcomes of the measured nodes.
         """
+        rng = ensure_rng(rng, stacklevel=stacklevel + 1)
         self._server = self.restart_server(runnable.public)  # Every run we need a fresh backend
 
         for input_node in runnable.public.input_nodes:
@@ -135,7 +129,7 @@ class Runner[StateT]:
             measure_method=runnable.measure_method,
             noise_model=self.noise_model,
         )
-        sim.run(input_state=None, rng=self.rng, stacklevel=stacklevel + 1)
+        sim.run(input_state=None, rng=rng, stacklevel=stacklevel + 1)
 
         return dict(runnable.measure_method.results)  # return fresh copy
 
@@ -163,7 +157,7 @@ class Runner[StateT]:
 
 
 def delegate[StateT](
-    run_stream: Iterator[TestOr[Runnable]], runner: Runner[StateT], stacklevel: int = 1
+    run_stream: Iterator[TestOr[Runnable]], runner: Runner[StateT], rng: Generator | None = None, stacklevel: int = 1
 ) -> Iterator[TestOr[RunResult]]:
     """Execute a stream of runnables lazily.
 
@@ -173,6 +167,8 @@ def delegate[StateT](
         The runs to execute. Test runs are paired with their :class:`Test`.
     runner : Runner
         The runner executing each run.
+    rng : Generator, optional
+        Random number generator of the simulation.
     stacklevel : int, optional
         Stack level for the warning emitted when ``rng`` is ``None``.
 
@@ -184,6 +180,6 @@ def delegate[StateT](
     for item in run_stream:
         match item:
             case Runnable():
-                yield runner.run(item, stacklevel=stacklevel + 1)
+                yield runner.run(item, rng, stacklevel=stacklevel + 1)
             case run, test:
-                yield runner.run(run, stacklevel=stacklevel + 1), test
+                yield runner.run(run, rng, stacklevel=stacklevel + 1), test

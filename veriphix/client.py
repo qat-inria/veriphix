@@ -218,12 +218,12 @@ class Client:
             )
 
         if runner is None:
-            runner = cast("Runner[_StateT]", Runner(rng=rng))
+            runner = cast("Runner[_StateT]", Runner())
 
         delegable_pattern = DelegablePattern.from_pattern(pattern)
         run_stream = self.stream_runs(delegable_pattern, input_state, protocol, rng, stacklevel=stacklevel + 1)
         results_stream = delegate(
-            run_stream, runner, stacklevel=stacklevel + 1
+            run_stream, runner, rng=rng, stacklevel=stacklevel + 1
         )  # This is a lazy iterator Iterator[TestOr[RunResult]]
 
         sorted_nodes = sorted(pattern.nodes())  # all nodes are measured

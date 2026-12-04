@@ -84,7 +84,7 @@ class TestVBQC:
             z_error_prob=0,
             measure_channel_prob=0,
         )
-        runner = Runner(noise_model=noise_model, rng=fx_rng)
+        runner = Runner(noise_model=noise_model)
         outcome = client.run_protocol(task, protocol, input_state, runner, fx_rng)
 
         for trap_results in protocol.extract_trap_results(outcome).values():
@@ -123,7 +123,7 @@ class TestVBQC:
         else:
             raise ValueError(f"Unknown noise model: {noise_model_name}")
 
-        runner = Runner(noise_model=noise_model, rng=fx_rng)
+        runner = Runner(noise_model=noise_model)
         outcome = client.run_protocol(task, protocol, input_state, runner, fx_rng)
 
         assert any(test_result == TestResult.Fail for test_result in protocol.extract_test_results(outcome).values())
