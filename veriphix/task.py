@@ -164,9 +164,10 @@ class BQPComp(Task[np.bool, np.bool]):
         Returns
         -------
         np.bool
-            The majority bit. A tie returns ``False``.
+            The majority vote outcome. `True` if strictly higher than half
+            of the decision bits equal 1. A tie results in `False`
         """
-        return 2 * np.sum(comp_results) > len(comp_results)
+        return np.sum(comp_results) > len(comp_results) / 2
 
 
 class ObservableEstimation(Task[np.int_, np.float64]):

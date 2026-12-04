@@ -27,7 +27,7 @@ class TestDelegablePattern:
         """Test that a pattern with a measurement outside the ``XY`` plane is rejected."""
         pattern = Pattern(input_nodes=[0], cmds=[N(1), E((0, 1)), M(0, measurement)])
         with pytest.raises(ValueError, match="plane XY"):
-            DelegablePattern.from_pattern(pattern)
+            _ = DelegablePattern.from_pattern(pattern)
 
     @pytest.mark.parametrize("jumps", range(1, 4))
     def test_public(self, fx_bg: PCG64, jumps: int) -> None:
