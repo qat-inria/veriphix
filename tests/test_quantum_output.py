@@ -3,7 +3,7 @@ from typing import TypeVar
 
 import networkx as nx
 import pytest
-from graphix import BasicStates, Command, Measurement, OpenGraph, Pattern, Statevector
+from graphix import BasicStates, Command, Measurement, OpenGraph, Pattern, PlanarState, Plane, Statevector
 from graphix.measurements import Outcome
 from graphix.random_objects import rand_circuit
 from graphix.sim import Backend
@@ -74,18 +74,33 @@ pattern_generators: list[PatternGenerator] = [
     lambda rng: generate_pattern_og(),
 ]
 
+type InputStateGenerator = Callable[[Pattern, Generator], list[PlanarState]]
+input_state_generators: list[InputStateGenerator] = [
+    lambda pattern, _: [BasicStates.PLUS] * len(pattern.input_nodes),
+    lambda pattern, rng: [
+        PlanarState(list(Plane)[rng.integers(len(Plane))], rng.uniform(0, 2)) for _ in pattern.input_nodes
+    ],  # Random planar states
+]
+
 
 @pytest.mark.parametrize(
     "flags",
     ALL_FLAGS,
 )
 @pytest.mark.parametrize("pattern_generator", pattern_generators)
+@pytest.mark.parametrize("input_state_generator", input_state_generators, ids=["plus", "random"])
 @pytest.mark.parametrize("jumps", range(1, 5))
-def test_quantum_output(fx_bg: PCG64, flags: SecretFlags, pattern_generator: PatternGenerator, jumps: int) -> None:
-    """Test that the decoded output state equals the unblinded one, for every combination of secrets."""
+def test_quantum_output(
+    fx_bg: PCG64,
+    flags: SecretFlags,
+    pattern_generator: PatternGenerator,
+    input_state_generator: InputStateGenerator,
+    jumps: int,
+) -> None:
+    """Test that the decoded output state equals the unblinded one, for every combination of secrets and inputs."""
     rng = Generator(fx_bg.jumped(jumps))
     pattern = pattern_generator(rng)
-    input_state = [BasicStates.PLUS] * len(pattern.input_nodes)
+    input_state = input_state_generator(pattern, rng)
     state_ref = pattern.simulate(input_state=input_state, rng=rng)
 
     pattern.standardize()

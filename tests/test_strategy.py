@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, override
 import networkx as nx
 import numpy as np
 import pytest
-from graphix import Axis
+from graphix import Axis, BasicStates, Circuit
 from graphix._linalg import MatGF2
 from graphix.random_objects import rand_circuit
 from graphix.rng import ensure_rng
@@ -109,6 +109,23 @@ class TestStrategies:
         protocol = VerificationProtocol(n_comp=20, n_test=20, strategy=strategy)
         outcome = client.run_protocol(task, protocol, rng=fx_rng)
         assert protocol.decide(outcome, threshold=0)
+
+    @pytest.mark.parametrize("strategy", (FK12(), Dummyless(), RandomTraps()))
+    @pytest.mark.parametrize("signs", [(0, 0), (0, 1), (1, 0), (1, 1)])
+    def test_non_trivial_inputs(
+        self, fx_rng: Generator, strategy: VerificationStrategy, signs: tuple[int, int]
+    ) -> None:
+        """Test the decision of a CNOT on inputs ``|±>``, whose control outcome in the ``X`` basis is ``s0 ^ s1``."""
+        circuit = Circuit(2)
+        circuit.cnot(0, 1)
+        task = BQPComp(circuit.transpile().pattern, index=0)
+        input_state = [BasicStates.MINUS if s else BasicStates.PLUS for s in signs]
+        protocol = VerificationProtocol(n_comp=10, n_test=10, strategy=strategy)
+
+        outcome = Client().run_protocol(task, protocol, input_state, rng=fx_rng)
+
+        assert protocol.decide(outcome, threshold=0)
+        assert task.aggregate_computation_results(outcome) == signs[0] ^ signs[1]
 
     def test_custom_strategy_noiseless(self, fx_rng: Generator) -> None:
         nqubits = 3

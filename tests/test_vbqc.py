@@ -8,6 +8,7 @@ import pytest
 from graphix import BasicStates, DepolarisingNoiseModel, NoiseModel
 from graphix.random_objects import rand_circuit
 from graphix_qasm_parser import OpenQASMParser
+from numpy.random import Generator
 
 from tests.test_secrets import ALL_FLAGS
 from veriphix import FK12, BQPComp, Client, Runner, TestResult, TrapResult, VerificationProtocol
@@ -17,7 +18,7 @@ if TYPE_CHECKING:
     import numpy as np
     from graphix import Pattern
     from graphix.measurements import Outcome
-    from numpy.random import Generator
+    from numpy.random import PCG64
 
     from veriphix.secrets import SecretFlags
 
@@ -127,6 +128,24 @@ class TestVBQC:
         outcome = client.run_protocol(task, protocol, input_state, runner, fx_rng)
 
         assert any(test_result == TestResult.Fail for test_result in protocol.extract_test_results(outcome).values())
+
+    @pytest.mark.parametrize("jumps", range(1, 4))
+    def test_malicious_attack_per_round(self, fx_bg: PCG64, jumps: int) -> None:
+        """Test that the attack of the malicious noise model is drawn independently in each round.
+
+        With ``prob=0.5`` on every node, some test rounds are attacked and fail,
+        while the others are noiseless and pass.
+        """
+        rng = Generator(fx_bg.jumped(jumps))
+        pattern = rand_circuit(3, 3, rng).transpile().pattern
+        task = BQPComp(pattern, index=0)
+        protocol = VerificationProtocol(n_comp=0, n_test=40)
+        noise_model = MaliciousNoiseModel(nodes=task.pattern.nodes(), prob=0.5, rng=rng)
+
+        outcome = Client().run_protocol(task, protocol, runner=Runner(noise_model=noise_model), rng=rng)
+
+        test_results = set(protocol.extract_test_results(outcome).values())
+        assert test_results == {TestResult.Pass, TestResult.Fail}
 
 
 def find_correct_value(circuit_name: str) -> Outcome:

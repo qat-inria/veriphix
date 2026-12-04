@@ -68,6 +68,20 @@ class MaliciousNoiseModel(NoiseModel):
         self.attack = bool(rng.uniform() < self.prob)
 
     @override
+    def transpile(
+        self, sequence: Iterable[CommandOrNoise], rng: Generator | None = None, *, stacklevel: int = 1
+    ) -> list[CommandOrNoise]:
+        """Draw whether the attack takes place, then apply the noise to ``sequence``."""
+        # The attack must be drawn independently for every run (i.e. every round
+        # of a protocol). The simulator calls `transpile` exactly once at the
+        # beginning of each run, with the rng of that run, which makes it the
+        # natural place to refresh the attack. Without this, the attack would be
+        # drawn only once in `__init__`, and every round of a protocol would be
+        # either attacked or not.
+        self.refresh_randomness(rng)
+        return super().transpile(sequence, rng=rng, stacklevel=stacklevel + 1)
+
+    @override
     def input_nodes(
         self, nodes: Iterable[int], rng: Generator | None = None, *, stacklevel: int = 1
     ) -> list[CommandOrNoise]:
