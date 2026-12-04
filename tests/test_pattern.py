@@ -5,7 +5,6 @@ from typing import TYPE_CHECKING
 import pytest
 from graphix import Measurement, Pattern, PauliMeasurement
 from graphix.command import CommandKind, E, M, N
-from graphix.random_objects import rand_circuit
 from numpy.random import Generator
 from stim import PauliString
 
@@ -15,10 +14,7 @@ from veriphix.blind import DelegablePattern
 if TYPE_CHECKING:
     from numpy.random import PCG64
 
-
-def generate_pattern(rng: Generator, nqubits: int = 2, depth: int = 2) -> Pattern:
-    """Pattern of a random two-qubit circuit."""
-    return rand_circuit(nqubits, depth, rng).transpile().pattern
+    from tests.conftest import RandPatternFactory
 
 
 class TestDelegablePattern:
@@ -30,10 +26,10 @@ class TestDelegablePattern:
             _ = DelegablePattern.from_pattern(pattern)
 
     @pytest.mark.parametrize("jumps", range(1, 4))
-    def test_public(self, fx_bg: PCG64, jumps: int) -> None:
+    def test_public(self, fx_bg: PCG64, jumps: int, fx_rand_pattern_factory: RandPatternFactory) -> None:
         """Test that the public pattern hides measurements and corrections and keeps the input and output nodes."""
         rng = Generator(fx_bg.jumped(jumps))
-        pattern = generate_pattern(rng)
+        pattern = fx_rand_pattern_factory(rng)
         public = DelegablePattern.from_pattern(pattern).public
         for cmd in public:
             assert cmd.kind not in {CommandKind.X, CommandKind.Z}
@@ -44,10 +40,10 @@ class TestDelegablePattern:
         assert public.output_nodes == pattern.output_nodes
 
     @pytest.mark.parametrize("jumps", range(1, 4))
-    def test_client_data(self, fx_bg: PCG64, jumps: int) -> None:
+    def test_client_data(self, fx_bg: PCG64, jumps: int, fx_rand_pattern_factory: RandPatternFactory) -> None:
         """Test that measurements and output corrections are those of the standardized pattern."""
         rng = Generator(fx_bg.jumped(jumps))
-        pattern = generate_pattern(rng)
+        pattern = fx_rand_pattern_factory(rng)
         delegable_pattern = DelegablePattern.from_pattern(pattern)
         pattern.standardize()
         assert delegable_pattern.measurements == pattern.measurement_commands()
@@ -57,10 +53,10 @@ class TestDelegablePattern:
         assert delegable_pattern.z_byproducts == z_byproducts
 
     @pytest.mark.parametrize("jumps", range(1, 4))
-    def test_preprocessed_pattern(self, fx_bg: PCG64, jumps: int) -> None:
+    def test_preprocessed_pattern(self, fx_bg: PCG64, jumps: int, fx_rand_pattern_factory: RandPatternFactory) -> None:
         """Test that measurements and output corrections are those of the standardized pattern."""
         rng = Generator(fx_bg.jumped(jumps))
-        pattern = generate_pattern(rng)
+        pattern = fx_rand_pattern_factory(rng)
         bqp_task = BQPComp(pattern, index=0)
         obs_task = ObservableEstimation(pattern, PauliString("XX"), eps=0.1)
 

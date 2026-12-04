@@ -1,16 +1,21 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import networkx as nx
 import numpy as np
 import pytest
 from graphix import Axis
-from graphix.random_objects import rand_circuit
 from numpy.random import PCG64, Generator
 
-from tests.test_pattern import generate_pattern
 from veriphix import BQPComp, Client, TestResult, VerificationProtocol
 from veriphix.outcome import ProtocolOutcome
 from veriphix.verify import Test
+
+if TYPE_CHECKING:
+    from graphix import Pattern
+
+    from tests.conftest import RandPatternFactory
 
 
 def generate_test() -> Test:
@@ -43,8 +48,8 @@ class TestProtocol:
         outcome = ProtocolOutcome(table, {0: test, 1: test}, {0: 0, 1: 1, 2: 2})
         assert VerificationProtocol(n_comp=0, n_test=2).decide(outcome, threshold) is expected
 
-    def test_decide_no_test_rounds(self, fx_rng: Generator) -> None:
-        pattern = generate_pattern(fx_rng)
+    def test_decide_no_test_rounds(self, fx_rng: Generator, fx_rand_pattern: Pattern) -> None:
+        pattern = fx_rand_pattern
         client = Client()
         task = BQPComp(pattern, index=0)
         protocol = VerificationProtocol(n_comp=5, n_test=0)
@@ -58,13 +63,10 @@ class TestProtocol:
             assert protocol.decide(outcome, 0)
 
     @pytest.mark.parametrize("jumps", range(1, 5))
-    def test_extract_trap_results(self, fx_bg: PCG64, jumps: int) -> None:
+    def test_extract_trap_results(self, fx_bg: PCG64, jumps: int, fx_rand_pattern_factory: RandPatternFactory) -> None:
         """Test that each test round has one result per trap of its test."""
-        nqubits = 3
-        depth = 5
         rng = Generator(fx_bg.jumped(jumps))
-        circuit = rand_circuit(nqubits, depth, rng)
-        pattern = circuit.transpile().pattern
+        pattern = fx_rand_pattern_factory(rng, nqubits=3, depth=5)
 
         task = BQPComp(pattern, index=0)
         protocol = VerificationProtocol(n_comp=0, n_test=10)
