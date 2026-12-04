@@ -210,21 +210,19 @@ class TestClient:
     def test_run_protocol(self, fx_bg: PCG64) -> None:
         """Test the default input state and the layout of the outcome table."""
         pattern = generate_pattern_rnd_circuit(2, 1, rng=Generator(fx_bg))
+        task = BQPComp(pattern, 0)
         protocol = VerificationProtocol(n_comp=1, n_test=1)  # defaults to FK12
 
         def run(input_state: Sequence[PlanarState] | None) -> ProtocolOutcome:
             # Same seed for both runs, so that only the input state may differ
-            return Client().run_protocol(
-                BQPComp(pattern, 0), protocol, input_state=input_state, rng=Generator(fx_bg.jumped(1))
-            )
+            return Client().run_protocol(task, protocol, input_state=input_state, rng=Generator(fx_bg.jumped(1)))
 
         outcome = run(None)
         assert np.array_equal(outcome.outcome_table, run([BasicStates.PLUS] * len(pattern.input_nodes)).outcome_table)
 
-        assert outcome.outcome_table.shape == (2, len(pattern.nodes()))
+        assert outcome.outcome_table.shape == (2, len(task.pattern.nodes()))
+        assert set(outcome.node_col_mapping) == set(task.pattern.nodes())  # Including the measured output nodes
         assert len(outcome.test_rows) == protocol.n_test
-        output_cols = [outcome.node_col_mapping[node] for node in pattern.output_nodes]
-        assert not outcome.outcome_table[:, output_cols].any()
 
     def test_run_protocol_invalid_input(self, fx_rng: Generator) -> None:
         """Test that an input state of the wrong size is rejected."""

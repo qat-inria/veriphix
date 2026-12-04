@@ -43,6 +43,7 @@ class DelegablePattern:
     pattern: StandardizedPattern
 
     def __post_init__(self) -> None:
+        """Check that every measurement is in the ``XY`` plane."""
         _check_all_measurements_in_xy(self.measurements)
 
     @classmethod

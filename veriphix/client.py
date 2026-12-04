@@ -180,8 +180,9 @@ class Client:
 
         Parameters
         ----------
-        pattern : Pattern
-            The pattern to run. Every measurement must be in the ``XY`` plane.
+        task : Task
+            The task whose pattern is delegated. Every measurement of the
+            pattern must be in the ``XY`` plane.
         protocol : VerificationProtocol
             The number of computation and test rounds, and the test strategy.
         input_state : Sequence[PlanarState], optional
@@ -198,13 +199,13 @@ class Client:
         -------
         ProtocolOutcome
             The outcome table, with one row per round and one column per node
-            (``0`` for unmeasured nodes), and the test of each test row.
+            of the task's pattern, and the test of each test row.
 
         Raises
         ------
         ValueError
             If the number of input states differs from the number of input nodes,
-            or if a measurement of ``pattern`` is not in the ``XY`` plane.
+            or if a measurement of the task's pattern is not in the ``XY`` plane.
         """
         pattern = task.pattern
         n_inputs = len(pattern.input_nodes)
@@ -221,7 +222,9 @@ class Client:
 
         delegable_pattern = DelegablePattern.from_pattern(pattern)
         run_stream = self.stream_runs(delegable_pattern, input_state, protocol, rng, stacklevel=stacklevel + 1)
-        results_stream = delegate(run_stream, runner)  # This is a lazy iterator Iterator[TestOr[RunResult]]
+        results_stream = delegate(
+            run_stream, runner, stacklevel=stacklevel + 1
+        )  # This is a lazy iterator Iterator[TestOr[RunResult]]
 
         sorted_nodes = sorted(pattern.nodes())  # all nodes are measured
         test_rows: dict[Row, Test] = {}

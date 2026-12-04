@@ -49,12 +49,6 @@ class Test:
         indices representing a (possibly multi-qubit) trap.
     measurement_basis : Axis
         The measurement basis in which the traps are measured.
-
-    Raises
-    ------
-    NotImplementedError
-        If ``measurement_basis`` is not ``Axis.X``, the only basis
-        supported by the current protocols.
     """
 
     graph: Graph
