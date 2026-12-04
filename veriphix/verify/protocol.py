@@ -6,6 +6,7 @@ import enum
 from dataclasses import dataclass, field
 from enum import Enum, IntEnum
 from typing import TYPE_CHECKING
+from warnings import warn
 
 import numpy as np
 from graphix.rng import ensure_rng
@@ -101,8 +102,12 @@ class VerificationProtocol:
         bool
             ``True`` if the delegation is accepted.
         """
-        test_results = self.extract_test_results(outcome)
-        return bool(np.mean(list(test_results.values())) <= threshold)
+        test_results = self.extract_test_results(outcome).values()
+        if len(test_results) == 0:
+            warn("Accepting protocol outcome, but no tests were executed.")
+            return True
+
+        return bool(np.mean(list(test_results)) <= threshold)
 
     def extract_trap_results(self, outcome: ProtocolOutcome) -> dict[Row, dict[Trap, TrapResult]]:
         """Return the result of each trap of each test round.

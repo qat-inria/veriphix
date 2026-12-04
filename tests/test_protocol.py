@@ -10,6 +10,7 @@ from numpy.random import PCG64, Generator
 from veriphix import BQPComp, Client, TestResult, VerificationProtocol
 from veriphix.outcome import ProtocolOutcome
 from veriphix.verify import Test
+from tests.test_pattern import generate_pattern
 
 
 def generate_test() -> Test:
@@ -41,6 +42,19 @@ class TestProtocol:
         table = np.array([[False, False, False], [True, False, True]])
         outcome = ProtocolOutcome(table, {0: test, 1: test}, {0: 0, 1: 1, 2: 2})
         assert VerificationProtocol(n_comp=0, n_test=2).decide(outcome, threshold) is expected
+
+    def test_decide_no_test_rounds(self, fx_rng: Generator):
+        pattern = generate_pattern(fx_rng)
+        client = Client()
+        task = BQPComp(pattern, index=0)
+        protocol = VerificationProtocol(n_comp=5, n_test=0)
+
+        outcome = client.run_protocol(task, protocol, rng=fx_rng)
+        test_results = protocol.extract_test_results(outcome).values()
+
+        assert len(test_results) == 0
+        with pytest.warns(UserWarning, match="no tests"):
+            assert protocol.decide(outcome, 0)
 
     @pytest.mark.parametrize("jumps", range(1, 5))
     def test_extract_trap_results(self, fx_bg: PCG64, jumps: int) -> None:
