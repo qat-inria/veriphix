@@ -8,8 +8,8 @@ from graphix.random_objects import rand_circuit
 from numpy.random import PCG64, Generator
 
 from veriphix import BQPComp, Client, TestResult, VerificationProtocol
+from veriphix.outcome import ProtocolOutcome
 from veriphix.verify import Test
-from veriphix.verify.protocol import ProtocolOutcome
 
 
 def generate_test() -> Test:

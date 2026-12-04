@@ -10,7 +10,7 @@ from graphix import ANGLE_PI, Measurement, OpenGraph, PlanarState, Plane, Statev
 from numpy.random import PCG64, Generator
 
 from veriphix import Secrets
-from veriphix.secrets import SecretFlags
+from veriphix.blind import SecretFlags
 
 if TYPE_CHECKING:
     from graphix.fundamentals import Angle

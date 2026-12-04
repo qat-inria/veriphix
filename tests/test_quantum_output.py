@@ -10,9 +10,8 @@ from graphix.sim import Backend
 from numpy.random import PCG64, Generator
 
 from veriphix import Client, Runner, Secrets
+from veriphix.blind import DelegablePattern, SecretFlags
 from veriphix.delegate import ComputationMeasurements, delegate
-from veriphix.pattern import DelegablePattern
-from veriphix.secrets import SecretFlags
 
 from .test_secrets import ALL_FLAGS
 

@@ -1,8 +1,8 @@
 """Veriphix. A library for verifiable delegated measurement-based quantum computation based on Graphix."""
 
+from veriphix.blind import Secrets
 from veriphix.client import Client
 from veriphix.delegate import Runner
-from veriphix.secrets import Secrets
 from veriphix.task import BQPComp, ObservableEstimation
 from veriphix.verify import (
     FK12,

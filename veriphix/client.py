@@ -6,10 +6,10 @@ import dataclasses
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, assert_never, cast
 
-import numpy as np
 from graphix import Axis, BasicStates, Pauli
 from graphix.fundamentals import IXYZ_VALUES
 
+from veriphix.blind import DelegablePattern, SecretFlags, Secrets
 from veriphix.delegate import (
     ComputationMeasurements,
     DelegateMeasureMethod,
@@ -19,25 +19,23 @@ from veriphix.delegate import (
     Runner,
     delegate,
 )
-from veriphix.pattern import DelegablePattern
-from veriphix.secrets import SecretFlags, Secrets
+from veriphix.outcome import ProtocolOutcome
 from veriphix.verify import Round, VerificationProtocol
-from veriphix.verify.protocol import ProtocolOutcome
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping, Sequence
     from collections.abc import Set as AbstractSet
     from typing import TypeVar
 
+    import numpy as np
     from graphix import Pattern, PlanarState
     from numpy.random import Generator
     from stim import PauliString
 
+    from veriphix.blind.pattern import Node
     from veriphix.delegate.measure import MeasurementPlan
-    from veriphix.pattern import Node
     from veriphix.task import Task
-    from veriphix.verify import Test
-    from veriphix.verify.protocol import Row, TestOr
+    from veriphix.verify.protocol import TestOr
 
     _StateT = TypeVar("_StateT")
     _T = TypeVar("_T", bound=np.generic)
@@ -227,27 +225,7 @@ class Client:
             run_stream, runner, rng=rng, stacklevel=stacklevel + 1
         )  # This is a lazy iterator Iterator[TestOr[RunResult]]
 
-        sorted_nodes = sorted(pattern.nodes())  # all nodes are measured
-        test_rows: dict[Row, Test] = {}
-
-        ncols = len(sorted_nodes)
-        nrows = protocol.n_comp + protocol.n_test
-        outcome_table = np.empty((nrows, ncols), dtype=np.bool)
-
-        for row, item in enumerate(results_stream):
-            match item:
-                case dict():  # RunResult -> dict[int, Outcome]
-                    result = item
-                case result, test:
-                    test_rows[row] = test
-
-            for col, node in enumerate(sorted_nodes):
-                outcome_table[row, col] = bool(result.get(node, 0))  # If quantum output, store 0
-
-        outcome_table = np.array(outcome_table).astype(np.bool)
-        node_col_mapping = {node: idx for idx, node in enumerate(sorted_nodes)}
-
-        return ProtocolOutcome(outcome_table, test_rows, node_col_mapping)
+        return ProtocolOutcome.from_results(results_stream, pattern.nodes())
 
     @staticmethod
     def generate_computation_states(public: Pattern, input_state: Sequence[PlanarState]) -> dict[Node, PlanarState]:

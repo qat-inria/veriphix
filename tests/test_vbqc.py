@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from graphix.measurements import Outcome
     from numpy.random import PCG64
 
-    from veriphix.secrets import SecretFlags
+    from veriphix.blind import SecretFlags
 
 
 def load_pattern_from_circuit(circuit_label: str) -> Pattern:

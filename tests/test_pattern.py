@@ -10,7 +10,7 @@ from numpy.random import Generator
 from stim import PauliString
 
 from veriphix import BQPComp, ObservableEstimation
-from veriphix.pattern import DelegablePattern
+from veriphix.blind import DelegablePattern
 
 if TYPE_CHECKING:
     from numpy.random import PCG64

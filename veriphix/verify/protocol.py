@@ -13,15 +13,12 @@ from graphix.rng import ensure_rng
 from veriphix.verify.strategy import FK12
 
 if TYPE_CHECKING:
-    import numpy.typing as npt
     from numpy.random import Generator
 
-    from veriphix.pattern import Node
+    from veriphix.outcome import ProtocolOutcome, Row
     from veriphix.verify.strategy import Test, Trap, VerificationStrategy
 
     type TestOr[_R] = _R | tuple[_R, Test]
-    type Row = int
-    type Col = int
 
 
 class TestResult(IntEnum):
@@ -44,30 +41,6 @@ class Round(Enum):
 
     Computation = enum.auto()
     Test = enum.auto()
-
-
-@dataclass(frozen=True)
-class ProtocolOutcome:
-    """Decoded outcomes of all rounds of a protocol.
-
-    Attributes
-    ----------
-    outcome_table : npt.NDArray[np.bool]
-        Outcomes with one row per round and one column per node.
-    test_rows : dict[Row, Test]
-        The test of each test round, indexed by row.
-    node_col_mapping : dict[Node, Col]
-        The column of each node in ``outcome_table``.
-    """
-
-    outcome_table: npt.NDArray[np.bool]
-    test_rows: dict[Row, Test]
-    node_col_mapping: dict[Node, Col]
-
-    @property
-    def nrows(self) -> int:
-        """Number of rounds."""
-        return len(self.outcome_table)
 
 
 @dataclass(frozen=True)
@@ -113,12 +86,12 @@ class VerificationProtocol:
         rng.shuffle(rounds)
         return rounds
 
-    def decide(self, delegation_outcome: ProtocolOutcome, threshold: float) -> bool:
+    def decide(self, outcome: ProtocolOutcome, threshold: float) -> bool:
         """Accept the delegation if the fraction of failed test rounds is at most ``threshold``.
 
         Parameters
         ----------
-        delegation_outcome : ProtocolOutcome
+        outcome : ProtocolOutcome
             The outcomes of the protocol.
         threshold : float
             The maximal fraction of failed test rounds.
@@ -128,10 +101,10 @@ class VerificationProtocol:
         bool
             ``True`` if the delegation is accepted.
         """
-        test_results = self.extract_test_results(delegation_outcome)
+        test_results = self.extract_test_results(outcome)
         return bool(np.mean(list(test_results.values())) <= threshold)
 
-    def extract_trap_results(self, delegation_outcome: ProtocolOutcome) -> dict[Row, dict[Trap, TrapResult]]:
+    def extract_trap_results(self, outcome: ProtocolOutcome) -> dict[Row, dict[Trap, TrapResult]]:
         """Return the result of each trap of each test round.
 
         A trap fails if the parity of the outcomes of its nodes differs from
@@ -139,45 +112,45 @@ class VerificationProtocol:
 
         Parameters
         ----------
-        delegation_outcome : ProtocolOutcome
+        outcome : ProtocolOutcome
             The outcomes of the protocol.
 
         Returns
         -------
         dict[Row, dict[Trap, TrapResult]]
             The result of each trap of each test row. The test of a row is
-            available from ``delegation_outcome.test_rows``.
+            available from ``outcome.test_rows``.
         """
         results: dict[Row, dict[Trap, TrapResult]] = {}
 
-        for row, test in delegation_outcome.test_rows.items():
+        for row, test in outcome.test_rows.items():
             trap_result: dict[Trap, TrapResult] = {}
             for trap in test.traps:
-                trap_idx = [delegation_outcome.node_col_mapping[node] for node in trap]
-                outcomes = delegation_outcome.outcome_table[row, trap_idx]
+                trap_idx = [outcome.node_col_mapping[node] for node in trap]
+                outcomes = outcome.outcome_table[row, trap_idx]
                 trap_outcome = np.sum(outcomes) % 2 ^ (test.stabilizer.sign == -1)
                 trap_result[trap] = TrapResult(int(trap_outcome))
             results[row] = trap_result
 
         return results
 
-    def extract_test_results(self, delegation_outcome: ProtocolOutcome) -> dict[Row, TestResult]:
+    def extract_test_results(self, outcome: ProtocolOutcome) -> dict[Row, TestResult]:
         """Return the result of each test round.
 
         Parameters
         ----------
-        delegation_outcome : ProtocolOutcome
+        outcome : ProtocolOutcome
             The outcomes of the protocol.
 
         Returns
         -------
         dict[Row, TestResult]
             The result of each test row. The test of a row is available
-            from ``delegation_outcome.test_rows``.
+            from ``outcome.test_rows``.
         """
         results: dict[Row, TestResult] = {}
 
-        trap_results = self.extract_trap_results(delegation_outcome)
+        trap_results = self.extract_trap_results(outcome)
         for row, trap_result in trap_results.items():
             results[row] = TestResult(any(trap_result.values()))  # fails if any trap fails
 

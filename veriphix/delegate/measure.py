@@ -16,8 +16,8 @@ if TYPE_CHECKING:
     from graphix.command import BaseM
     from graphix.measurements import Outcome
 
-    from veriphix.pattern import MeasuredNode, Node
-    from veriphix.secrets import Secrets
+    from veriphix.blind import Secrets
+    from veriphix.blind.pattern import MeasuredNode, Node
 
     type MeasurementPlan = ComputationMeasurements | FixedMeasurements  # Unblinded measurements of a round
 

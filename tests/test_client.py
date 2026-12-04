@@ -11,12 +11,10 @@ from graphix.sim import Backend
 from numpy.random import PCG64, Generator
 from stim import PauliString
 
-from veriphix import Client, Runner, Secrets, VerificationProtocol
+from veriphix import BQPComp, Client, Runner, Secrets, VerificationProtocol
+from veriphix.blind import DelegablePattern, SecretFlags
 from veriphix.delegate import ComputationMeasurements, DelegateMeasureMethod, DelegatePrepareMethod, Runnable, delegate
-from veriphix.pattern import DelegablePattern
-from veriphix.secrets import SecretFlags
-from veriphix.task import BQPComp
-from veriphix.verify.protocol import ProtocolOutcome
+from veriphix.outcome import ProtocolOutcome
 
 StateT = TypeVar("StateT")
 

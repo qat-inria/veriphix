@@ -6,8 +6,8 @@ from graphix import Circuit, Pattern, PauliMeasurement
 from stim import PauliString
 
 from veriphix import BQPComp, ObservableEstimation
+from veriphix.outcome import ProtocolOutcome
 from veriphix.task import preprocess_pattern
-from veriphix.verify.protocol import ProtocolOutcome
 
 from .test_protocol import generate_test
 

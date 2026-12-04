@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 
     from numpy.random import Generator
 
-    from veriphix.pattern import Node
+    from veriphix.blind.pattern import Node
 
     type Trap = frozenset[Node]
     type Graph = nx.Graph[Node]

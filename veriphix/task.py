@@ -16,7 +16,7 @@ from graphix import Command, Pattern, PauliMeasurement
 from stim import PauliString
 
 if TYPE_CHECKING:
-    from veriphix.verify.protocol import ProtocolOutcome
+    from veriphix.outcome import ProtocolOutcome
 
     type Observable = PauliString  # placeholder
 
@@ -77,12 +77,12 @@ class Task[_T: np.generic, _R: np.generic](ABC):  # noqa: UP049
         """
         ...
 
-    def aggregate_computation_results(self, delegation_outcome: ProtocolOutcome) -> _R:
+    def aggregate_computation_results(self, outcome: ProtocolOutcome) -> _R:
         """Return the aggregated result of the computation rounds.
 
         Parameters
         ----------
-        delegation_outcome : ProtocolOutcome
+        outcome : ProtocolOutcome
             The outcomes of the protocol.
 
         Returns
@@ -90,15 +90,15 @@ class Task[_T: np.generic, _R: np.generic](ABC):  # noqa: UP049
         _R
             The aggregated result.
         """
-        computation_results = self.extract_computation_results(delegation_outcome)
+        computation_results = self.extract_computation_results(outcome)
         return self.aggregate(computation_results)
 
-    def extract_computation_results(self, delegation_outcome: ProtocolOutcome) -> npt.NDArray[_T]:
+    def extract_computation_results(self, outcome: ProtocolOutcome) -> npt.NDArray[_T]:
         """Return the result of each computation round.
 
         Parameters
         ----------
-        delegation_outcome : ProtocolOutcome
+        outcome : ProtocolOutcome
             The outcomes of the protocol.
 
         Returns
@@ -106,10 +106,10 @@ class Task[_T: np.generic, _R: np.generic](ABC):  # noqa: UP049
         npt.NDArray[_T]
             The result of each computation round, in the order of the rows.
         """
-        nrows = delegation_outcome.nrows
-        row_idx = [row for row in range(nrows) if row not in delegation_outcome.test_rows]
-        col_idx = [delegation_outcome.node_col_mapping[node] for node in self.output_nodes]
-        output_outcomes = delegation_outcome.outcome_table[np.ix_(row_idx, col_idx)]
+        nrows = outcome.nrows
+        row_idx = [row for row in range(nrows) if row not in outcome.test_rows]
+        col_idx = [outcome.node_col_mapping[node] for node in self.output_nodes]
+        output_outcomes = outcome.outcome_table[np.ix_(row_idx, col_idx)]
         return self.analyze(output_outcomes)
 
 

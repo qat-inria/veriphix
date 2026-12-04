@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from graphix.sim import Backend
     from numpy.random import Generator
 
-    from veriphix.pattern import Node
+    from veriphix.blind.pattern import Node
 
     _StateT = TypeVar("_StateT")
 
