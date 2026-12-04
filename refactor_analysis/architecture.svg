@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 770" width="1000" height="770" font-family="Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 430" width="960" height="430" font-family="Helvetica, Arial, sans-serif">
   <defs>
     <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
@@ -16,142 +16,75 @@
       rect { stroke-width: 1.3; }
     </style>
   </defs>
-  <rect x="0" y="0" width="1000" height="770" fill="#fff"/>
+  <rect x="0" y="0" width="960" height="430" fill="#fff"/>
 
   <!-- Inputs -->
-  <rect class="gx" x="30" y="20" width="180" height="70" rx="5"/>
-  <text class="t" x="45" y="44">Pattern</text>
-  <text class="b" x="45" y="62">graphix, e.g.</text>
-  <text class="b" x="45" y="77">circuit.transpile().pattern</text>
+  <rect class="gx" x="20" y="20" width="150" height="75" rx="5"/>
+  <text class="t" x="33" y="43">Pattern</text>
+  <text class="b" x="33" y="61">graphix</text>
+  <text class="b" x="33" y="76">circuit.transpile()</text>
 
-  <rect class="tk" x="260" y="20" width="270" height="70" rx="5"/>
-  <text class="t" x="275" y="44">Task  (task.py)</text>
-  <text class="b" x="275" y="62">BQPComp · ObservableEstimation</text>
-  <text class="b" x="275" y="77">task.pattern: outputs measured</text>
+  <rect class="tk" x="190" y="20" width="170" height="75" rx="5"/>
+  <text class="t" x="203" y="43">Task  (task.py)</text>
+  <text class="b" x="203" y="61">BQPComp</text>
+  <text class="b" x="203" y="76">ObservableEstimation</text>
 
-  <rect class="vf" x="590" y="20" width="380" height="70" rx="5"/>
-  <text class="t" x="605" y="44">VerificationProtocol  (verify/protocol.py)</text>
-  <text class="b" x="605" y="62">n_comp · n_test · strategy</text>
-  <text class="b" x="605" y="77">shuffle_rounds · decide · extract_trap/test_results</text>
+  <rect class="vf" x="378" y="20" width="222" height="75" rx="5"/>
+  <text class="t" x="391" y="43">VerificationProtocol</text>
+  <text class="b" x="391" y="61">n_comp · n_test · strategy</text>
+  <text class="b" x="391" y="76">FK12 · Dummyless · RandomTraps</text>
 
-  <path class="ln" d="M210,55 L258,55"/>
+  <path class="ln" d="M170,57 L188,57"/>
+  <path class="ln" d="M275,95 L275,133"/>
+  <path class="ln" d="M500,95 L500,133"/>
 
-  <!-- Client container -->
-  <rect x="30" y="125" width="545" height="335" rx="7" fill="none" stroke="#2f8a57" stroke-dasharray="6 4" stroke-width="1.4"/>
-  <text class="t" x="45" y="146">Client(SecretFlags).run_protocol(pattern, input_state, protocol, runner, rng)</text>
-
-  <rect class="cl" x="45" y="165" width="250" height="80" rx="5"/>
-  <text class="t" x="60" y="188">DelegablePattern  (pattern.py)</text>
-  <text class="b" x="60" y="206">standardized private pattern</text>
-  <text class="b" x="60" y="221">public: angle-free pattern for Server</text>
-  <text class="b" x="60" y="236">measurements · open_graph · byproducts</text>
-
-  <rect class="cl" x="310" y="165" width="250" height="80" rx="5"/>
-  <text class="t" x="325" y="188">Client.stream_runs</text>
-  <text class="b" x="325" y="206">lazy generator over rounds</text>
-  <text class="b" x="325" y="221">protocol.shuffle_rounds(rng)</text>
-  <text class="b" x="325" y="236">Round.Computation | Round.Test</text>
-
-  <rect class="cl" x="45" y="275" width="250" height="80" rx="5"/>
-  <text class="t" x="60" y="298">Secrets.sample  (secrets.py)</text>
-  <text class="b" x="60" y="316">r · a · θ · decoding_r = r ⊕ a_N</text>
-  <text class="b" x="60" y="331">blind_state · blind_angle</text>
-  <text class="b" x="60" y="346">decode_outcome</text>
-
-  <rect class="cl" x="310" y="275" width="250" height="80" rx="5"/>
-  <text class="t" x="325" y="298">Client.build_runnable</text>
-  <text class="b" x="325" y="316">fresh secrets for every round</text>
-  <text class="b" x="325" y="331">plan: ComputationMeasurements</text>
-  <text class="b" x="325" y="346">      | FixedMeasurements(X) (test)</text>
-
-  <rect class="dl" x="175" y="380" width="260" height="65" rx="5"/>
-  <text class="t" x="190" y="402">Runnable  (delegate/)</text>
-  <text class="b" x="190" y="420">public · DelegateMeasureMethod</text>
-  <text class="b" x="190" y="435">· DelegatePrepareMethod (blinded bank)</text>
-
-  <path class="ln" d="M395,90 L190,163"/>
-  <text class="lab" x="215" y="118">task.pattern</text>
-  <path class="ln" d="M295,205 L308,205"/>
-  <path class="ln" d="M435,245 L435,273"/>
-  <path class="ln" d="M295,315 L308,315"/>
-  <path class="ln" d="M380,355 L340,378"/>
-
-  <!-- Strategy column -->
-  <rect class="vf" x="610" y="165" width="360" height="80" rx="5"/>
-  <text class="t" x="625" y="188">VerificationStrategy  (verify/strategy.py)</text>
-  <text class="b" x="625" y="206">build_sampler(graph) → TestSampler</text>
-  <text class="b" x="625" y="221">FK12 (colouring) · Dummyless (stab. generators)</text>
-  <text class="b" x="625" y="236">RandomTraps</text>
-
-  <rect class="vf" x="610" y="275" width="360" height="55" rx="5"/>
-  <text class="t" x="625" y="298">TestSampler.sample_test(rng)</text>
-  <text class="b" x="625" y="316">EnumeratedTestSampler | RandomTestSampler</text>
-
-  <rect class="vf" x="610" y="360" width="360" height="70" rx="5"/>
-  <text class="t" x="625" y="383">Test(graph, traps, measurement_basis = X)</text>
-  <text class="b" x="625" y="401">stabilizer: graph-state stabilizer (stim)</text>
-  <text class="b" x="625" y="416">→ eigenstate preparation of every node</text>
-
-  <path class="ln" d="M780,90 L780,163"/>
-  <text class="lab" x="788" y="130">strategy</text>
-  <path class="ln" d="M610,205 L562,205"/>
-    <path class="ln" d="M790,245 L790,273"/>
-  <path class="ln" d="M790,330 L790,358"/>
-  <path class="ln" d="M610,385 L562,340"/>
-  <text class="lab" x="565" y="378">test</text>
+  <!-- Client -->
+  <rect class="cl" x="20" y="135" width="580" height="95" rx="5"/>
+  <text class="t" x="33" y="158">Client(SecretFlags).run_protocol(task, protocol, input_state, runner, rng)</text>
+  <text class="b" x="33" y="178">DelegablePattern: standardized private pattern → angle-free public pattern</text>
+  <text class="b" x="33" y="194">rounds: shuffled computation / test rounds (Test sampled from the strategy)</text>
+  <text class="b" x="33" y="210">per round: fresh Secrets (r, a, θ) → blinded states and angles, decoded outcomes</text>
 
   <!-- Trust boundary -->
-  <line x1="20" y1="478" x2="980" y2="478" stroke="#b03030" stroke-width="1.3" stroke-dasharray="8 5"/>
-  <text class="lab" x="970" y="472" text-anchor="end" style="fill:#b03030">Client (private: secrets, angles, decoded outcomes)</text>
-  <text class="lab" x="970" y="494" text-anchor="end" style="fill:#b03030">Server (public pattern, blinded qubits, blinded angles, raw outcomes)</text>
+  <line x1="645" y1="12" x2="645" y2="360" stroke="#b03030" stroke-width="1.3" stroke-dasharray="8 5"/>
+  <text class="lab" x="637" y="26" text-anchor="end" style="fill:#b03030">Client</text>
+  <text class="lab" x="653" y="26" style="fill:#b03030">Server</text>
 
-  <!-- Server side -->
-  <rect class="dl" x="30" y="510" width="260" height="70" rx="5"/>
-  <text class="t" x="45" y="533">delegate(run_stream, runner)</text>
-  <text class="b" x="45" y="551">lazy: TestOr[Runnable]</text>
-  <text class="b" x="45" y="566">     → TestOr[RunResult]</text>
+  <!-- Server -->
+  <rect class="dl" x="690" y="135" width="250" height="95" rx="5"/>
+  <text class="t" x="703" y="158">Runner  (delegate/)</text>
+  <text class="b" x="703" y="178">fresh graphix backend per round</text>
+  <text class="b" x="703" y="194">Statevector (noiseless, default)</text>
+  <text class="b" x="703" y="210">DensityMatrix (noisy, default)</text>
 
-  <rect class="dl" x="320" y="510" width="320" height="70" rx="5"/>
-  <text class="t" x="335" y="533">Runner(server_factory, noise_model, rng)</text>
-  <text class="b" x="335" y="551">fresh backend per run; prepares inputs</text>
-  <text class="b" x="335" y="566">runs graphix PatternSimulator</text>
-
-  <rect class="gx" x="670" y="510" width="300" height="70" rx="5"/>
-  <text class="t" x="685" y="533">graphix Backend (+ NoiseModel)</text>
-  <text class="b" x="685" y="551">StatevectorBackend (noiseless, default)</text>
-  <text class="b" x="685" y="566">DensityMatrixBackend (noisy, default)</text>
-
-  <path class="ln" d="M260,445 L190,508"/>
-  <path class="ln" d="M290,545 L318,545"/>
-  <path class="ln" d="M640,545 L668,545"/>
+  <path class="ln" d="M600,165 L688,165"/>
+  <text class="lab" x="645" y="158" text-anchor="middle" style="paint-order:stroke;stroke:#fff;stroke-width:4px">qubits, angles</text>
+  <path class="ln" d="M690,205 L602,205"/>
+  <text class="lab" x="645" y="221" text-anchor="middle" style="paint-order:stroke;stroke:#fff;stroke-width:4px">outcomes</text>
 
   <!-- Outcome and decisions -->
-  <rect class="vf" x="30" y="620" width="310" height="75" rx="5"/>
-  <text class="t" x="45" y="643">ProtocolOutcome  (verify/protocol.py)</text>
-  <text class="b" x="45" y="661">outcome_table: bool[rounds × nodes]</text>
-  <text class="b" x="45" y="676">(decoded outcomes) · test_rows · node_col_mapping</text>
+  <rect class="vf" x="20" y="275" width="195" height="60" rx="5"/>
+  <text class="t" x="33" y="298">ProtocolOutcome</text>
+  <text class="b" x="33" y="316">decoded bits [rounds × nodes]</text>
 
-  <rect class="vf" x="375" y="620" width="285" height="75" rx="5"/>
-  <text class="t" x="390" y="643">protocol.decide(outcome, threshold)</text>
-  <text class="b" x="390" y="661">failed-test fraction ≤ threshold</text>
-  <text class="b" x="390" y="676">→ accept / reject</text>
+  <rect class="vf" x="235" y="275" width="185" height="60" rx="5"/>
+  <text class="t" x="248" y="298">protocol.decide</text>
+  <text class="b" x="248" y="316">test rounds → accept / reject</text>
 
-  <rect class="tk" x="690" y="620" width="280" height="75" rx="5"/>
-  <text class="t" x="702" y="643">task.aggregate_computation_results</text>
-  <text class="b" x="702" y="661">BQPComp: majority vote</text>
-  <text class="b" x="702" y="676">ObservableEstimation: mean of ±1</text>
+  <rect class="tk" x="440" y="275" width="160" height="60" rx="5"/>
+  <text class="t" x="453" y="298">task.aggregate_…</text>
+  <text class="b" x="453" y="316">comp. rounds → result</text>
 
-  <path class="ln" d="M160,580 L160,618"/>
-  <text class="lab" x="168" y="604">decoded results, one row per round</text>
-  <path class="ln" d="M340,657 L373,657"/>
-  <path class="ln" d="M195,695 L195,712 L840,712 L840,697"/>
+  <path class="ln" d="M110,230 L110,273"/>
+  <path class="ln" d="M215,305 L233,305"/>
+  <path class="ln" d="M110,335 L110,352 L520,352 L520,337"/>
 
   <!-- Legend -->
-  <g transform="translate(30,735)">
-    <rect class="gx" x="0" y="0" width="14" height="12"/><text class="b" x="20" y="10">graphix (external)</text>
-    <rect class="tk" x="150" y="0" width="14" height="12"/><text class="b" x="170" y="10">veriphix.task</text>
-    <rect class="vf" x="280" y="0" width="14" height="12"/><text class="b" x="300" y="10">veriphix.verify</text>
-    <rect class="cl" x="415" y="0" width="14" height="12"/><text class="b" x="435" y="10">veriphix.client / pattern / secrets</text>
-    <rect class="dl" x="640" y="0" width="14" height="12"/><text class="b" x="660" y="10">veriphix.delegate</text>
+  <g transform="translate(20,395)">
+    <rect class="gx" x="0" y="0" width="14" height="12"/><text class="b" x="20" y="10">graphix</text>
+    <rect class="tk" x="90" y="0" width="14" height="12"/><text class="b" x="110" y="10">veriphix.task</text>
+    <rect class="vf" x="215" y="0" width="14" height="12"/><text class="b" x="235" y="10">veriphix.verify</text>
+    <rect class="cl" x="345" y="0" width="14" height="12"/><text class="b" x="365" y="10">veriphix.client / pattern / secrets</text>
+    <rect class="dl" x="565" y="0" width="14" height="12"/><text class="b" x="585" y="10">veriphix.delegate</text>
   </g>
 </svg>
