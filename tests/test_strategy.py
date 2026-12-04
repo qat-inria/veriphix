@@ -87,7 +87,7 @@ class TestStrategies:
         pattern = fx_rand_pattern_factory(fx_rng, nqubits=3, depth=5)
         graph: Graph = pattern.to_opengraph().graph
 
-        strategy: VerificationStrategy = RandomTraps()
+        strategy = RandomTraps()
         sampler = strategy.build_sampler(graph, Axis.X)
         assert isinstance(sampler, RandomTestSampler)
 
@@ -115,11 +115,13 @@ class TestStrategies:
         """Test the decision of a CNOT on inputs ``|±>``, whose control outcome in the ``X`` basis is ``s0 ^ s1``."""
         circuit = Circuit(2)
         circuit.cnot(0, 1)
+
+        client = Client()
         task = BQPComp(circuit.transpile().pattern, index=0)
         input_state = [BasicStates.MINUS if s else BasicStates.PLUS for s in signs]
         protocol = VerificationProtocol(n_comp=10, n_test=10, strategy=strategy)
 
-        outcome = Client().run_protocol(task, protocol, input_state, rng=fx_rng)
+        outcome = client.run_protocol(task, protocol, input_state, rng=fx_rng)
 
         assert protocol.decide(outcome, threshold=0)
         assert task.aggregate_computation_results(outcome) == signs[0] ^ signs[1]
