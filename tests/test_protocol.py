@@ -7,10 +7,10 @@ from graphix import Axis
 from graphix.random_objects import rand_circuit
 from numpy.random import PCG64, Generator
 
+from tests.test_pattern import generate_pattern
 from veriphix import BQPComp, Client, TestResult, VerificationProtocol
 from veriphix.outcome import ProtocolOutcome
 from veriphix.verify import Test
-from tests.test_pattern import generate_pattern
 
 
 def generate_test() -> Test:
@@ -43,7 +43,7 @@ class TestProtocol:
         outcome = ProtocolOutcome(table, {0: test, 1: test}, {0: 0, 1: 1, 2: 2})
         assert VerificationProtocol(n_comp=0, n_test=2).decide(outcome, threshold) is expected
 
-    def test_decide_no_test_rounds(self, fx_rng: Generator):
+    def test_decide_no_test_rounds(self, fx_rng: Generator) -> None:
         pattern = generate_pattern(fx_rng)
         client = Client()
         task = BQPComp(pattern, index=0)

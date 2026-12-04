@@ -104,7 +104,7 @@ class VerificationProtocol:
         """
         test_results = self.extract_test_results(outcome).values()
         if len(test_results) == 0:
-            warn("Accepting protocol outcome, but no tests were executed.")
+            warn("Accepting protocol outcome, but no tests were executed.", stacklevel=2)
             return True
 
         return bool(np.mean(list(test_results)) <= threshold)
