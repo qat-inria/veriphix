@@ -6,11 +6,11 @@ import numpy as np
 import pytest
 from graphix import BasicStates, Command, Measurement, OpenGraph, Pattern, Pauli, PlanarState, Statevector
 from graphix.measurements import Outcome
-from graphix.random_objects import rand_circuit
 from graphix.sim import Backend
 from numpy.random import PCG64, Generator
 from stim import PauliString
 
+from tests.conftest import RandPatternFactory
 from veriphix import BQPComp, Client, Runner, Secrets, VerificationProtocol
 from veriphix.blind import DelegablePattern, SecretFlags
 from veriphix.delegate import ComputationMeasurements, DelegateMeasureMethod, DelegatePrepareMethod, Runnable, delegate
@@ -54,11 +54,6 @@ def decode_quantum_output[StateT](
             backend.correct_byproduct(Command.X(node, set()))
 
 
-def generate_pattern_rnd_circuit(nqubits: int, depth: int, rng: Generator) -> Pattern:
-    circuit = rand_circuit(nqubits, depth, rng)
-    return circuit.transpile().pattern
-
-
 def generate_pattern_og() -> Pattern:
     # Note: outputs are reversed!
     og = OpenGraph(graph=nx.path_graph(3), input_nodes=[], output_nodes=[2, 1], measurements={0: Measurement.X})
@@ -71,14 +66,13 @@ class TestClient:
         assert client.secret_flags == SecretFlags(a=True, r=True, theta=True)
 
     @pytest.mark.parametrize("jumps", range(1, 5))
-    def test_r_secret_results(self, fx_bg: PCG64, jumps: int) -> None:
+    def test_r_secret_results(self, fx_bg: PCG64, jumps: int, fx_rand_pattern_factory: RandPatternFactory) -> None:
         """Tests that when the Client has a 'r' secret, the measurement outcomes returned by the Server are indeed XORed by 'r' before"""
         # Generate and standardize pattern
         nqubits = 2
         depth = 1
         rng = Generator(fx_bg.jumped(jumps))
-        circuit = rand_circuit(nqubits, depth, rng)
-        pattern = circuit.transpile().pattern
+        pattern = fx_rand_pattern_factory(rng, nqubits, depth)
         pattern.standardize()
         server_results: dict[int, Outcome] = {}
 
@@ -90,7 +84,6 @@ class TestClient:
                 super().store_measurement_outcome(node, result)
 
         input_state = [BasicStates.PLUS] * nqubits
-
         runner: Runner[Statevector] = Runner()
 
         delegable_pattern = DelegablePattern.from_pattern(pattern)
@@ -116,9 +109,11 @@ class TestClient:
                 pass
 
     @pytest.mark.parametrize("jumps", range(1, 3))
-    def test_stream_runs(self, fx_bg: PCG64, jumps: int) -> None:
+    def test_stream_runs(self, fx_bg: PCG64, jumps: int, fx_rand_pattern_factory: RandPatternFactory) -> None:
         """Test that the rounds are drawn in the protocol's proportions, in an order fixed by the seed."""
-        pattern = generate_pattern_rnd_circuit(2, 1, Generator(fx_bg.jumped(jumps)))
+        rng = Generator(fx_bg.jumped(jumps))
+        pattern = fx_rand_pattern_factory(rng, nqubits=2, depth=1)
+
         delegable_pattern = DelegablePattern.from_pattern(pattern)
         input_state = [BasicStates.PLUS] * len(pattern.input_nodes)
         protocol = VerificationProtocol(n_comp=10, n_test=10)  # defaults to FK12
@@ -143,9 +138,9 @@ class TestClient:
             psi = Statevector(data=states[node], nqubit=1).psi
             assert np.allclose(getattr(Pauli, pauli).matrix @ psi, psi)
 
-    def test_build_runnable_fresh_secrets(self, fx_rng: Generator) -> None:
+    def test_build_runnable_fresh_secrets(self, fx_rng: Generator, fx_rand_pattern_factory: RandPatternFactory) -> None:
         """Test that every run is blinded with newly sampled secrets."""
-        pattern = generate_pattern_rnd_circuit(3, 3, fx_rng)
+        pattern = fx_rand_pattern_factory(fx_rng, 3, 3)
         delegable_pattern = DelegablePattern.from_pattern(pattern)
         states_mapping = Client.generate_computation_states(
             delegable_pattern.public, [BasicStates.PLUS] * len(pattern.input_nodes)
@@ -155,9 +150,11 @@ class TestClient:
         runnables = [client.build_runnable(delegable_pattern, states_mapping, plan, fx_rng) for _ in range(2)]
         assert runnables[0].measure_method.secrets != runnables[1].measure_method.secrets
 
-    def test_run_protocol(self, fx_bg: PCG64) -> None:
+    def test_run_protocol(self, fx_bg: PCG64, fx_rand_pattern_factory: RandPatternFactory) -> None:
         """Test the default input state and the layout of the outcome table."""
-        pattern = generate_pattern_rnd_circuit(2, 1, rng=Generator(fx_bg))
+        rng = Generator(fx_bg)
+        pattern = fx_rand_pattern_factory(rng, nqubits=2, depth=1)
+
         task = BQPComp(pattern, 0)
         protocol = VerificationProtocol(n_comp=1, n_test=1)  # defaults to FK12
 
@@ -172,9 +169,10 @@ class TestClient:
         assert set(outcome.node_col_mapping) == set(task.pattern.nodes())  # Including the measured output nodes
         assert len(outcome.test_rows) == protocol.n_test
 
-    def test_run_protocol_invalid_input(self, fx_rng: Generator) -> None:
+    def test_run_protocol_invalid_input(self, fx_rng: Generator, fx_rand_pattern_factory: RandPatternFactory) -> None:
         """Test that an input state of the wrong size is rejected."""
-        pattern = generate_pattern_rnd_circuit(2, 1, fx_rng)
+        pattern = fx_rand_pattern_factory(fx_rng, nqubits=2, depth=1)
+
         protocol = VerificationProtocol(n_comp=1, n_test=1)  # defaults to FK12
         with pytest.raises(ValueError, match="Number of input states"):
-            Client().run_protocol(BQPComp(pattern, 0), protocol, input_state=[BasicStates.PLUS], rng=fx_rng)
+            _ = Client().run_protocol(BQPComp(pattern, 0), protocol, input_state=[BasicStates.PLUS], rng=fx_rng)
