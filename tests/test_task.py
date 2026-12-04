@@ -93,5 +93,7 @@ class TestTask:
             # eigvals_by_round = task.extract_computation_results(outcome)
             # print(f"{eigvals_by_round=}")
 
+            # CAUTION: current implementation is independent of task.eps
+            # Here we manually chose `n_comp` to match the required eps.
             exp_val = task.aggregate_computation_results(outcome)
             assert isclose(exp_val, result, abs_tol=task.eps)

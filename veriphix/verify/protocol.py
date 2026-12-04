@@ -87,7 +87,7 @@ class VerificationProtocol:
         rng.shuffle(rounds)
         return rounds
 
-    def decide(self, outcome: ProtocolOutcome, threshold: float) -> bool:
+    def decide(self, outcome: ProtocolOutcome, threshold: float, *, stacklevel: int = 1) -> bool:
         """Accept the delegation if the fraction of failed test rounds is at most ``threshold``.
 
         Parameters
@@ -96,6 +96,8 @@ class VerificationProtocol:
             The outcomes of the protocol.
         threshold : float
             The maximal fraction of failed test rounds.
+        stacklevel: int, optional
+            Stacklevel for warning message.
 
         Returns
         -------
@@ -104,7 +106,7 @@ class VerificationProtocol:
         """
         test_results = self.extract_test_results(outcome).values()
         if len(test_results) == 0:
-            warn("Accepting protocol outcome, but no tests were executed.", stacklevel=2)
+            warn("Accepting protocol outcome, but no tests were executed.", stacklevel=stacklevel + 1)
             return True
 
         return bool(np.mean(list(test_results)) <= threshold)

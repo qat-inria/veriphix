@@ -53,6 +53,7 @@ class TestProtocol:
         test_results = protocol.extract_test_results(outcome).values()
 
         assert len(test_results) == 0
+        assert outcome.nrows == 5
         with pytest.warns(UserWarning, match="no tests"):
             assert protocol.decide(outcome, 0)
 
