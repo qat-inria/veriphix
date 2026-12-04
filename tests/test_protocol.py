@@ -53,7 +53,7 @@ class TestProtocol:
 
         task = BQPComp(pattern, index=0)
         protocol = VerificationProtocol(n_comp=0, n_test=10)
-        outcome = Client().run_protocol(task.pattern, protocol, rng=rng)
+        outcome = Client().run_protocol(task, protocol, rng=rng)
         for round_row, trap_results in protocol.extract_trap_results(outcome).items():
             test = outcome.test_rows[round_row]
             assert test.traps == frozenset(trap_results.keys())

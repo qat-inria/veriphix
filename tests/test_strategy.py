@@ -107,7 +107,7 @@ class TestStrategies:
         client = Client()
         task = BQPComp(pattern, index=0)
         protocol = VerificationProtocol(n_comp=20, n_test=20, strategy=strategy)
-        outcome = client.run_protocol(task.pattern, protocol, rng=fx_rng)
+        outcome = client.run_protocol(task, protocol, rng=fx_rng)
         assert protocol.decide(outcome, threshold=0)
 
     def test_custom_strategy_noiseless(self, fx_rng: Generator) -> None:
@@ -119,7 +119,7 @@ class TestStrategies:
         client = Client()
         task = BQPComp(pattern, index=0)
         protocol = VerificationProtocol(n_comp=20, n_test=40, strategy=CustomStrategy())
-        outcome = client.run_protocol(task.pattern, protocol, rng=fx_rng)
+        outcome = client.run_protocol(task, protocol, rng=fx_rng)
 
         for trap_results in protocol.extract_trap_results(outcome).values():
             assert all(result == TrapResult.Pass for result in trap_results.values())

@@ -35,10 +35,13 @@ if TYPE_CHECKING:
 
     from veriphix.delegate.measure import MeasurementPlan
     from veriphix.pattern import Node
+    from veriphix.task import Task
     from veriphix.verify import Test
     from veriphix.verify.protocol import Row, TestOr
 
     _StateT = TypeVar("_StateT")
+    _T = TypeVar("_T", bound=np.generic)
+    _R = TypeVar("_R", bound=np.generic)
 
 
 @dataclass(frozen=True)
@@ -165,7 +168,7 @@ class Client:
 
     def run_protocol(
         self,
-        pattern: Pattern,
+        task: Task[_T, _R],
         protocol: VerificationProtocol,
         input_state: Sequence[PlanarState] | None = None,
         runner: Runner[_StateT] | None = None,
@@ -203,6 +206,7 @@ class Client:
             If the number of input states differs from the number of input nodes,
             or if a measurement of ``pattern`` is not in the ``XY`` plane.
         """
+        pattern = task.pattern
         n_inputs = len(pattern.input_nodes)
 
         if input_state is None:
@@ -213,7 +217,7 @@ class Client:
             )
 
         if runner is None:
-            runner = cast("Runner[_StateT]", Runner(rng=rng, stacklevel=stacklevel + 1))
+            runner = cast("Runner[_StateT]", Runner(rng=rng))
 
         delegable_pattern = DelegablePattern.from_pattern(pattern)
         run_stream = self.stream_runs(delegable_pattern, input_state, protocol, rng, stacklevel=stacklevel + 1)

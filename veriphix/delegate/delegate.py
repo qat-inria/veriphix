@@ -58,14 +58,11 @@ class Runner[StateT]:
         Noise model of the simulation.
     rng : Generator, optional
         Random number generator of the simulation.
-    stacklevel : int, optional
-        Stack level for the warning emitted when ``rng`` is ``None``.
     """
 
     server_factory: Callable[[], Backend[StateT]]
     noise_model: NoiseModel | None
     rng: Generator | None
-    stacklevel: int
     _server: Backend[StateT] | None  # For testing only
 
     @overload
@@ -74,7 +71,6 @@ class Runner[StateT]:
         server_factory: None = None,
         noise_model: None = None,
         rng: Generator | None = None,
-        stacklevel: int = 1,
     ) -> None: ...
 
     @overload
@@ -84,7 +80,6 @@ class Runner[StateT]:
         *,
         noise_model: NoiseModel,
         rng: Generator | None = None,
-        stacklevel: int = 1,
     ) -> None: ...
 
     @overload
@@ -93,7 +88,6 @@ class Runner[StateT]:
         server_factory: Callable[[], Backend[StateT]],
         noise_model: NoiseModel | None = None,
         rng: Generator | None = None,
-        stacklevel: int = 1,
     ) -> None: ...
 
     def __init__(
@@ -101,7 +95,6 @@ class Runner[StateT]:
         server_factory: Callable[[], Backend[StateT]] | None = None,
         noise_model: NoiseModel | None = None,
         rng: Generator | None = None,
-        stacklevel: int = 1,
     ) -> None:
         if server_factory is None:
             default_backend = StatevectorBackend if noise_model is None else DensityMatrixBackend
@@ -109,10 +102,9 @@ class Runner[StateT]:
         self.server_factory = server_factory
         self.noise_model = noise_model
         self.rng = rng
-        self.stacklevel = stacklevel
         self._server = None
 
-    def run(self, runnable: Runnable) -> RunResult:
+    def run(self, runnable: Runnable, stacklevel: int = 1) -> RunResult:
         """Execute a runnable on a fresh backend.
 
         Input nodes are initialized in their states from the preparation bank
@@ -122,6 +114,8 @@ class Runner[StateT]:
         ----------
         runnable : Runnable
             The run to execute.
+        stacklevel : int, optional
+            Stack level for the warning emitted when ``rng`` is ``None``.
 
         Returns
         -------
@@ -141,7 +135,7 @@ class Runner[StateT]:
             measure_method=runnable.measure_method,
             noise_model=self.noise_model,
         )
-        sim.run(input_state=None, rng=self.rng, stacklevel=self.stacklevel + 1)
+        sim.run(input_state=None, rng=self.rng, stacklevel=stacklevel + 1)
 
         return dict(runnable.measure_method.results)  # return fresh copy
 
@@ -168,7 +162,9 @@ class Runner[StateT]:
         return self.server_factory()
 
 
-def delegate[StateT](run_stream: Iterator[TestOr[Runnable]], runner: Runner[StateT]) -> Iterator[TestOr[RunResult]]:
+def delegate[StateT](
+    run_stream: Iterator[TestOr[Runnable]], runner: Runner[StateT], stacklevel: int = 1
+) -> Iterator[TestOr[RunResult]]:
     """Execute a stream of runnables lazily.
 
     Parameters
@@ -177,6 +173,8 @@ def delegate[StateT](run_stream: Iterator[TestOr[Runnable]], runner: Runner[Stat
         The runs to execute. Test runs are paired with their :class:`Test`.
     runner : Runner
         The runner executing each run.
+    stacklevel : int, optional
+        Stack level for the warning emitted when ``rng`` is ``None``.
 
     Yields
     ------
@@ -186,6 +184,6 @@ def delegate[StateT](run_stream: Iterator[TestOr[Runnable]], runner: Runner[Stat
     for item in run_stream:
         match item:
             case Runnable():
-                yield runner.run(item)
+                yield runner.run(item, stacklevel=stacklevel + 1)
             case run, test:
-                yield runner.run(run), test
+                yield runner.run(run, stacklevel=stacklevel + 1), test

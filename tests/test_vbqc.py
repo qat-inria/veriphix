@@ -40,7 +40,7 @@ class TestVBQC:
         client = Client(flags)
         task = BQPComp(pattern, index=0)
         protocol = VerificationProtocol(n_comp=0, n_test=20)
-        outcome = client.run_protocol(task.pattern, protocol, rng=fx_rng)
+        outcome = client.run_protocol(task, protocol, rng=fx_rng)
 
         for trap_results in protocol.extract_trap_results(outcome).values():
             assert all(result == TrapResult.Pass for result in trap_results.values())
@@ -60,7 +60,7 @@ class TestVBQC:
         for circuit_label in circuits:
             pattern = load_pattern_from_circuit(circuit_label=circuit_label)
             task = BQPComp(pattern, index=0)
-            outcome = client.run_protocol(task.pattern, protocol, rng=fx_rng)
+            outcome = client.run_protocol(task, protocol, rng=fx_rng)
             assert protocol.decide(outcome, threshold=0)
             bqp_result = task.aggregate_computation_results(outcome)
             assert int(bqp_result) == find_correct_value(circuit_label)
@@ -85,7 +85,7 @@ class TestVBQC:
             measure_channel_prob=0,
         )
         runner = Runner(noise_model=noise_model, rng=fx_rng)
-        outcome = client.run_protocol(task.pattern, protocol, input_state, runner, fx_rng)
+        outcome = client.run_protocol(task, protocol, input_state, runner, fx_rng)
 
         for trap_results in protocol.extract_trap_results(outcome).values():
             assert all(result == TrapResult.Pass for result in trap_results.values())
@@ -124,7 +124,7 @@ class TestVBQC:
             raise ValueError(f"Unknown noise model: {noise_model_name}")
 
         runner = Runner(noise_model=noise_model, rng=fx_rng)
-        outcome = client.run_protocol(task.pattern, protocol, input_state, runner, fx_rng)
+        outcome = client.run_protocol(task, protocol, input_state, runner, fx_rng)
 
         assert any(test_result == TestResult.Fail for test_result in protocol.extract_test_results(outcome).values())
 

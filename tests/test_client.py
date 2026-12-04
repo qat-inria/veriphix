@@ -15,6 +15,7 @@ from veriphix import Client, Runner, Secrets, VerificationProtocol
 from veriphix.delegate import ComputationMeasurements, DelegateMeasureMethod, DelegatePrepareMethod, Runnable, delegate
 from veriphix.pattern import DelegablePattern
 from veriphix.secrets import SecretFlags
+from veriphix.task import BQPComp
 from veriphix.verify.protocol import ProtocolOutcome
 
 from .test_secrets import ALL_FLAGS
@@ -213,7 +214,9 @@ class TestClient:
 
         def run(input_state: Sequence[PlanarState] | None) -> ProtocolOutcome:
             # Same seed for both runs, so that only the input state may differ
-            return Client().run_protocol(pattern, protocol, input_state=input_state, rng=Generator(fx_bg.jumped(1)))
+            return Client().run_protocol(
+                BQPComp(pattern, 0), protocol, input_state=input_state, rng=Generator(fx_bg.jumped(1))
+            )
 
         outcome = run(None)
         assert np.array_equal(outcome.outcome_table, run([BasicStates.PLUS] * len(pattern.input_nodes)).outcome_table)
@@ -228,4 +231,4 @@ class TestClient:
         pattern = generate_pattern_rnd_circuit(2, 1, fx_rng)
         protocol = VerificationProtocol(n_comp=1, n_test=1)  # defaults to FK12
         with pytest.raises(ValueError, match="Number of input states"):
-            Client().run_protocol(pattern, protocol, input_state=[BasicStates.PLUS], rng=fx_rng)
+            Client().run_protocol(BQPComp(pattern, 0), protocol, input_state=[BasicStates.PLUS], rng=fx_rng)

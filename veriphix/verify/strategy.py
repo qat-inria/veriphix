@@ -63,11 +63,6 @@ class Test:
 
     __test__: bool = False  # Tell pytest that Test is not a test suite
 
-    def __post_init__(self) -> None:
-        """Check that the traps are measured in a supported basis."""
-        if self.measurement_basis != Axis.X:
-            raise NotImplementedError("Current protocols only support tests with X-measured traps.")
-
     @cached_property  # It seems that we are calling .stablizer once
     def stabilizer(self) -> PauliString:
         """The stabilizer corresponding to this test.
