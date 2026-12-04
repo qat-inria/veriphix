@@ -2,16 +2,15 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+# override introduced in Python 3.12
+from typing import TYPE_CHECKING, override
 
-from graphix.channels import KrausChannel, dephasing_channel
+from graphix import KrausChannel, NoiseModel
+from graphix.channels import dephasing_channel
 from graphix.command import CommandKind
-from graphix.noise_models.noise_model import ApplyNoise, Noise, NoiseModel
+from graphix.noise_models import ApplyNoise, Noise
 from graphix.rng import ensure_rng
 from graphix.utils import Probability
-
-# override introduced in Python 3.12
-from typing_extensions import override
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -67,6 +66,20 @@ class MaliciousNoiseModel(NoiseModel):
         # self.node = random.choice(self.nodes)
         # self.target_nodes = random.sample(self.nodes, self.n_targets)
         self.attack = bool(rng.uniform() < self.prob)
+
+    @override
+    def transpile(
+        self, sequence: Iterable[CommandOrNoise], rng: Generator | None = None, *, stacklevel: int = 1
+    ) -> list[CommandOrNoise]:
+        """Draw whether the attack takes place, then apply the noise to ``sequence``."""
+        # The attack must be drawn independently for every run (i.e. every round
+        # of a protocol). The simulator calls `transpile` exactly once at the
+        # beginning of each run, with the rng of that run, which makes it the
+        # natural place to refresh the attack. Without this, the attack would be
+        # drawn only once in `__init__`, and every round of a protocol would be
+        # either attacked or not.
+        self.refresh_randomness(rng)
+        return super().transpile(sequence, rng=rng, stacklevel=stacklevel + 1)
 
     @override
     def input_nodes(
