@@ -36,6 +36,7 @@ def test_sample_respects_flags(fx_bg: PCG64, flags: SecretFlags, jumps: int) -> 
     og = make_open_graph()
     rng = Generator(fx_bg.jumped(jumps))
     secrets = Secrets.sample(og, flags, rng)
+
     assert secrets.a <= set(og.input_nodes)
     assert secrets.theta.keys() == og.measurements.keys()
     assert flags.r or not secrets.r

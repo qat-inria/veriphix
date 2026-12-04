@@ -30,6 +30,7 @@ class TestDelegablePattern:
         """Test that the public pattern hides measurements and corrections and keeps the input and output nodes."""
         rng = Generator(fx_bg.jumped(jumps))
         pattern = fx_rand_pattern_factory(rng)
+
         public = DelegablePattern.from_pattern(pattern).public
         for cmd in public:
             assert cmd.kind not in {CommandKind.X, CommandKind.Z}
@@ -44,6 +45,7 @@ class TestDelegablePattern:
         """Test that measurements and output corrections are those of the standardized pattern."""
         rng = Generator(fx_bg.jumped(jumps))
         pattern = fx_rand_pattern_factory(rng)
+
         delegable_pattern = DelegablePattern.from_pattern(pattern)
         pattern.standardize()
         assert delegable_pattern.measurements == pattern.measurement_commands()
@@ -56,10 +58,10 @@ class TestDelegablePattern:
     def test_preprocessed_pattern(self, fx_bg: PCG64, jumps: int, fx_rand_pattern_factory: RandPatternFactory) -> None:
         """Test that measurements and output corrections are those of the standardized pattern."""
         rng = Generator(fx_bg.jumped(jumps))
-        pattern = fx_rand_pattern_factory(rng)
+        pattern = fx_rand_pattern_factory(rng, nqubits=2)
+
         bqp_task = BQPComp(pattern, index=0)
         obs_task = ObservableEstimation(pattern, PauliString("XX"), eps=0.1)
-
         for task in (bqp_task, obs_task):
             # The task stores a pre-processed pattern with no output nodes (all qubits are measured)
             delegable_pattern = DelegablePattern.from_pattern(task.pattern)

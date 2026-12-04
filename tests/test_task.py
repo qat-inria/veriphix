@@ -27,6 +27,7 @@ class TestTask:
         """Test that output nodes are measured in the basis of their Pauli and that only non-identity ones are kept."""
         pattern = fx_bell_state_pattern
         classical_pattern, output_nodes = preprocess_pattern(pattern, PauliString(observable))
+
         assert classical_pattern.output_nodes == []
         assert output_nodes == [node for node, p in zip(pattern.output_nodes, observable, strict=True) if p != "_"]
         measurements = {cmd.node: cmd.measurement for cmd in classical_pattern.measurement_commands().values()}
@@ -64,9 +65,10 @@ class TestTask:
 
     @pytest.mark.parametrize("flags", ALL_FLAGS)
     def test_OE_hadamard(self, fx_rng: Generator, flags: SecretFlags, fx_hadamard_pattern: Pattern) -> None:
+        pattern = fx_hadamard_pattern
+
         client = Client(flags)
         protocol = VerificationProtocol(n_comp=1000, n_test=0)
-        pattern = fx_hadamard_pattern
         input_state = [BasicStates.ZERO for _ in pattern.input_nodes]
 
         for obs, result in [("X", 1.0), ("Y", 0.0), ("-X", -1.0), ("-Y", 0.0)]:

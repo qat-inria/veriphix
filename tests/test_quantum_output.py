@@ -1,19 +1,19 @@
 from collections.abc import Callable, Sequence
 from typing import TypeVar
 
-import networkx as nx
 import pytest
-from graphix import BasicStates, Command, Measurement, OpenGraph, Pattern, PlanarState, Plane, Statevector
+from graphix import BasicStates, Command, Pattern, PlanarState, Plane, Statevector
 from graphix.measurements import Outcome
 from graphix.random_objects import rand_circuit
 from graphix.sim import Backend
 from numpy.random import PCG64, Generator
 
+from tests.test_client import generate_pattern_og
 from veriphix import Client, Runner, Secrets
 from veriphix.blind import DelegablePattern, SecretFlags
 from veriphix.delegate import ComputationMeasurements, delegate
 
-from .test_secrets import ALL_FLAGS
+from tests.test_secrets import ALL_FLAGS
 
 StateT = TypeVar("StateT")
 
@@ -54,24 +54,13 @@ def decode_quantum_output[StateT](
             backend.correct_byproduct(Command.X(node, set()))
 
 
-def generate_pattern_rnd_circuit(nqubits: int, depth: int, rng: Generator) -> Pattern:
-    """Pattern of a random circuit."""
-    circuit = rand_circuit(nqubits, depth, rng)
-    return circuit.transpile().pattern
-
-
-def generate_pattern_og() -> Pattern:
-    """Pattern of a three-node path graph without inputs, with output nodes in reverse order."""
-    og = OpenGraph(graph=nx.path_graph(3), input_nodes=[], output_nodes=[2, 1], measurements={0: Measurement.X})
-    return og.to_pattern()
-
-
 type PatternGenerator = Callable[[Generator], Pattern]
 pattern_generators: list[PatternGenerator] = [
-    lambda rng: generate_pattern_rnd_circuit(2, 1, rng),
-    lambda rng: generate_pattern_rnd_circuit(5, 10, rng),
+    lambda rng: rand_circuit(2, 1, rng).transpile().pattern,
+    lambda rng: rand_circuit(5, 10, rng).transpile().pattern,
     lambda rng: generate_pattern_og(),
 ]
+
 
 type InputStateGenerator = Callable[[Pattern, Generator], list[PlanarState]]
 input_state_generators: list[InputStateGenerator] = [
@@ -99,13 +88,12 @@ def test_quantum_output(
     """Test that the decoded output state equals the unblinded one, for every combination of secrets and inputs."""
     rng = Generator(fx_bg.jumped(jumps))
     pattern = pattern_generator(rng)
+    pattern.standardize()
+
     input_state = input_state_generator(pattern, rng)
     state_ref = pattern.simulate(input_state=input_state, rng=rng)
 
-    pattern.standardize()
-
     runner: Runner[Statevector] = Runner()
-
     delegable_pattern = DelegablePattern.from_pattern(pattern)
     client = Client(flags)
     states_mapping = client.generate_computation_states(delegable_pattern.public, input_state)
