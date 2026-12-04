@@ -16,9 +16,9 @@ if TYPE_CHECKING:
     from numpy.random import PCG64
 
 
-def generate_pattern(rng: Generator) -> Pattern:
+def generate_pattern(rng: Generator, nqubits: int = 2, depth: int = 2) -> Pattern:
     """Pattern of a random two-qubit circuit."""
-    return rand_circuit(2, 2, rng).transpile().pattern
+    return rand_circuit(nqubits, depth, rng).transpile().pattern
 
 
 class TestDelegablePattern:

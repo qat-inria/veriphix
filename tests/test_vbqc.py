@@ -10,6 +10,7 @@ from graphix.random_objects import rand_circuit
 from graphix_qasm_parser import OpenQASMParser
 from numpy.random import Generator
 
+from tests.test_pattern import generate_pattern
 from tests.test_secrets import ALL_FLAGS
 from veriphix import FK12, BQPComp, Client, Runner, TestResult, TrapResult, VerificationProtocol
 from veriphix.malicious_noise_model import MaliciousNoiseModel
@@ -33,10 +34,7 @@ def load_pattern_from_circuit(circuit_label: str) -> Pattern:
 class TestVBQC:
     @pytest.mark.parametrize("flags", ALL_FLAGS)
     def test_trap_and_test_results(self, fx_rng: np.random.Generator, flags: SecretFlags) -> None:
-        nqubits = 3
-        depth = 5
-        circuit = rand_circuit(nqubits, depth, fx_rng)
-        pattern = circuit.transpile().pattern
+        pattern = generate_pattern(fx_rng, nqubits=3, depth=5)
 
         client = Client(flags)
         task = BQPComp(pattern, index=0)
