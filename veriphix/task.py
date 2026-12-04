@@ -187,10 +187,15 @@ class ObservableEstimation(Task[np.int_, np.float64]):
     """
 
     observable: Observable
+    sign: int
     eps: float  # Currently not used
 
     def __init__(self, pattern: Pattern, observable: Observable, eps: float) -> None:
         self.observable = observable
+        if (sign := observable.sign) in (-1, 1):
+            self.sign = int(sign.real)
+        else:
+            raise ValueError("The observable must be a Hermitian operator.")
         self.eps = eps
         self.pattern, self.output_nodes = preprocess_pattern(pattern, observable)
 
@@ -210,7 +215,7 @@ class ObservableEstimation(Task[np.int_, np.float64]):
         npt.NDArray[np.int_]
             The eigenvalue, ``+1`` or ``-1``, of each round.
         """
-        return -2 * (np.sum(bs, axis=1) % 2) + 1
+        return (-2 * (np.sum(bs, axis=1) % 2) + 1) * self.sign
 
     @override
     def aggregate(self, comp_results: npt.NDArray[np.int_]) -> np.float64:

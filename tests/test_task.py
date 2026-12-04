@@ -83,14 +83,13 @@ class TestTask:
         pattern = generate_hadamard_pattern()
         input_state = [BasicStates.ZERO for _ in pattern.input_nodes]
 
-        # For now observables with a `-` are not supported
-        for obs, result in [("X", 1.0), ("Y", 0.0)]:
+        for obs, result in [("X", 1.0), ("Y", 0.0), ("-X", -1.0), ("-Y", 0.0)]:
             task = ObservableEstimation(pattern, observable=PauliString(obs), eps=1e-1)
-            outcome = client.run_protocol(task, protocol, input_state, rng=fx_rng)
+            assert task.observable.sign in (-1, 1)
 
+            outcome = client.run_protocol(task, protocol, input_state, rng=fx_rng)
             # outcomes_by_round = outcome.outcome_table[:, task.output_nodes].astype(np.int8).flatten()
             # print(f"{outcomes_by_round=}")
-
             # eigvals_by_round = task.extract_computation_results(outcome)
             # print(f"{eigvals_by_round=}")
 
