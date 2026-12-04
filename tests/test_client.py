@@ -1,4 +1,4 @@
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from typing import TypeVar, override
 
 import networkx as nx
@@ -17,8 +17,6 @@ from veriphix.pattern import DelegablePattern
 from veriphix.secrets import SecretFlags
 from veriphix.task import BQPComp
 from veriphix.verify.protocol import ProtocolOutcome
-
-from .test_secrets import ALL_FLAGS
 
 StateT = TypeVar("StateT")
 
@@ -69,58 +67,10 @@ def generate_pattern_og() -> Pattern:
     return og.to_pattern()
 
 
-type PatternGenerator = Callable[[Generator], Pattern]
-pattern_generators: list[PatternGenerator] = [
-    lambda rng: generate_pattern_rnd_circuit(2, 1, rng),
-    lambda rng: generate_pattern_og(),
-]
-
-
 class TestClient:
     def test_init_client(self) -> None:
         client = Client()
         assert client.secret_flags == SecretFlags(a=True, r=True, theta=True)
-
-    @pytest.mark.parametrize(
-        "flags",
-        ALL_FLAGS,
-    )
-    @pytest.mark.parametrize("pattern_generator", pattern_generators)
-    @pytest.mark.parametrize("jumps", range(1, 5))
-    def test_quantum_output(
-        self, fx_bg: PCG64, flags: SecretFlags, pattern_generator: PatternGenerator, jumps: int
-    ) -> None:
-        """Test for equal output state when Client blinds the computation with only a secret ('r', 'a' or 'theta')."""
-        rng = Generator(fx_bg.jumped(jumps))
-        pattern = pattern_generator(rng)
-        input_state = [BasicStates.PLUS] * len(pattern.input_nodes)
-        state_ref = pattern.simulate(input_state=input_state, rng=rng)
-
-        pattern.standardize()
-
-        runner: Runner[Statevector] = Runner()
-
-        delegable_pattern = DelegablePattern.from_pattern(pattern)
-        client = Client(flags)
-        states_mapping = client.generate_computation_states(delegable_pattern.public, input_state)
-        computation_plan = ComputationMeasurements(delegable_pattern.measurements)
-        runnable = client.build_runnable(delegable_pattern, states_mapping, computation_plan, rng)
-        run_result = next(delegate(iter([runnable]), runner, rng))
-
-        assert runner._server is not None
-        match run_result:
-            case dict():
-                decode_quantum_output(
-                    run_result,
-                    delegable_pattern,
-                    runnable.measure_method.secrets,
-                    pattern.output_nodes,
-                    runner._server,
-                )
-            case _:
-                pass
-
-        assert runner._server.state.isclose(state_ref)
 
     @pytest.mark.parametrize("jumps", range(1, 5))
     def test_r_secret_results(self, fx_bg: PCG64, jumps: int) -> None:

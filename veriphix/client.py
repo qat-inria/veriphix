@@ -189,9 +189,10 @@ class Client:
             The state of each input node in computation rounds. Defaults to ``|+>`` on every input.
         runner : Runner, optional
             Executes each run on the Server. Defaults to a noiseless statevector
-            simulation sharing ``rng``.
+            simulation.
         rng : Generator, optional
-            Random number generator used for round order, tests and secrets.
+            Random number generator used for round order, tests, secrets and
+            the simulation of each run.
         stacklevel : int, optional
             Stack level for the warning emitted when ``rng`` is ``None``.
 

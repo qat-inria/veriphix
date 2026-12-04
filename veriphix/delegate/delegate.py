@@ -107,6 +107,8 @@ class Runner[StateT]:
         ----------
         runnable : Runnable
             The run to execute.
+        rng : Generator, optional
+            Random number generator of the simulation. A fresh one is created if ``None``.
         stacklevel : int, optional
             Stack level for the warning emitted when ``rng`` is ``None``.
 
@@ -168,7 +170,7 @@ def delegate[StateT](
     runner : Runner
         The runner executing each run.
     rng : Generator, optional
-        Random number generator of the simulation.
+        Random number generator shared by the simulations of all runs.
     stacklevel : int, optional
         Stack level for the warning emitted when ``rng`` is ``None``.
 
