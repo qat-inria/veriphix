@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from veriphix.blind import SecretFlags
 
 
+
 def load_pattern_from_circuit(circuit_label: str) -> Pattern:
     parser = OpenQASMParser()
     circuit = parser.parse_file(Path("tests/test_circuits") / circuit_label)
