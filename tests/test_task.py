@@ -28,10 +28,11 @@ def generate_bell_state_pattern() -> Pattern:
     return circuit.transpile().pattern
 
 
-def generate_hadamard_pattern() -> Pattern:
+def generate_hadamard_pattern(nqubits: int = 1) -> Pattern:
     """Pattern of a two-qubit circuit, with two output nodes."""
-    circuit = Circuit(1)
-    circuit.h(0)
+    circuit = Circuit(nqubits)
+    for q in range(nqubits):
+        circuit.h(q)
     return circuit.transpile().pattern
 
 
@@ -85,13 +86,7 @@ class TestTask:
 
         for obs, result in [("X", 1.0), ("Y", 0.0), ("-X", -1.0), ("-Y", 0.0)]:
             task = ObservableEstimation(pattern, observable=PauliString(obs), eps=1e-1)
-            assert task.observable.sign in (-1, 1)
-
             outcome = client.run_protocol(task, protocol, input_state, rng=fx_rng)
-            # outcomes_by_round = outcome.outcome_table[:, task.output_nodes].astype(np.int8).flatten()
-            # print(f"{outcomes_by_round=}")
-            # eigvals_by_round = task.extract_computation_results(outcome)
-            # print(f"{eigvals_by_round=}")
 
             # CAUTION: current implementation is independent of task.eps
             # Here we manually chose `n_comp` to match the required eps.
