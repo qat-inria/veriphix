@@ -9,12 +9,12 @@ SEED = 25
 
 
 class RandPatternFactory(Protocol):
-    """Callable building a random circuit pattern from an rng, parameterized by qubits and depth."""
+    """Callable building a random pattern from an rng, parameterized by nqubits and depth."""
 
     def __call__(self, rng: Generator, nqubits: int = 2, depth: int = 2) -> Pattern: ...
 
 
-@pytest.fixture()
+@pytest.fixture
 def fx_rng() -> Generator:
     return Generator(PCG64(SEED))
 
@@ -42,17 +42,8 @@ def fx_hadamard_pattern() -> Pattern:
 
 
 @pytest.fixture
-def fx_rand_pattern(fx_rng: Generator) -> Pattern:
-    """Pattern of a random two-qubit, depth-2 circuit."""
-    return rand_circuit(2, 2, fx_rng).transpile().pattern
-
-
-@pytest.fixture
 def fx_rand_pattern_factory() -> RandPatternFactory:
-    """Factory of random circuit patterns, parameterized by qubits and depth.
-
-    The rng is a parameter so tests can pass a derived one (e.g. ``Generator(fx_bg.jumped(jumps))``).
-    """
+    """A factory for patterns transpiled from random circuits, parameterized by nqubits and depth."""
 
     def factory(rng: Generator, nqubits: int = 2, depth: int = 2) -> Pattern:
         return rand_circuit(nqubits, depth, rng).transpile().pattern
