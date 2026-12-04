@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from graphix.opengraph import _AM_co
     from numpy.random import Generator
 
-    from veriphix.pattern import InputNode, MeasuredNode, Node
+    from veriphix.blind.pattern import InputNode, MeasuredNode, Node
 
 
 @dataclass(frozen=True)
