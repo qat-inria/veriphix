@@ -208,12 +208,12 @@ class TestClient:
 
     def test_run_protocol(self, fx_bg: PCG64) -> None:
         """Test the default input state and the layout of the outcome table."""
-        pattern = generate_pattern_rnd_circuit(2, 1, Generator(fx_bg))
+        pattern = generate_pattern_rnd_circuit(2, 1, rng=Generator(fx_bg))
         protocol = VerificationProtocol(n_comp=1, n_test=1)  # defaults to FK12
 
         def run(input_state: Sequence[PlanarState] | None) -> ProtocolOutcome:
-            runner = Runner(rng=Generator(fx_bg.jumped(1)))
-            return Client().run_protocol(pattern, input_state, protocol, runner, Generator(fx_bg.jumped(2)))
+            # Same seed for both runs, so that only the input state may differ
+            return Client().run_protocol(pattern, protocol, input_state=input_state, rng=Generator(fx_bg.jumped(1)))
 
         outcome = run(None)
         assert np.array_equal(outcome.outcome_table, run([BasicStates.PLUS] * len(pattern.input_nodes)).outcome_table)
@@ -228,4 +228,4 @@ class TestClient:
         pattern = generate_pattern_rnd_circuit(2, 1, fx_rng)
         protocol = VerificationProtocol(n_comp=1, n_test=1)  # defaults to FK12
         with pytest.raises(ValueError, match="Number of input states"):
-            Client().run_protocol(pattern, [BasicStates.PLUS], protocol, Runner(), fx_rng)
+            Client().run_protocol(pattern, protocol, input_state=[BasicStates.PLUS], rng=fx_rng)

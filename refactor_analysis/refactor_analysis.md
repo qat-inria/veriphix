@@ -46,18 +46,20 @@ from veriphix import FK12, BQPComp, Client, Runner, VerificationProtocol
 
 rng = default_rng(42)
 
-circuit = Circuit(2)                                   # (1) circuit -> MBQC pattern (graphix)
-circuit.h(0); circuit.cnot(0, 1); circuit.rx(1, 0.5)
+circuit = Circuit(2)  # (1) circuit -> MBQC pattern (graphix)
+circuit.h(0)
+circuit.cnot(0, 1)
+circuit.rx(1, 0.5)
 pattern = circuit.transpile().pattern
 
-task = BQPComp(pattern, index=0)                       # (2) outputs measured in X, decision bit = output 0
-protocol = VerificationProtocol(n_comp=20, n_test=20, strategy=FK12())   # (3)
-runner = Runner(rng=rng)                               # (4) noiseless -> StatevectorBackend
+task = BQPComp(pattern, index=0)  # (2) outputs measured in X, decision bit = output 0
+protocol = VerificationProtocol(n_comp=20, n_test=20, strategy=FK12())  # (3)
+runner = Runner(rng=rng)  # (4) noiseless -> StatevectorBackend
 
-outcome = Client().run_protocol(task.pattern, None, protocol, runner, rng)   # (5)
+outcome = Client().run_protocol(task.pattern, None, protocol, runner, rng)  # (5)
 
-accepted = protocol.decide(outcome, threshold=0.1)     # (6) failed-test fraction <= 0.1
-answer = task.aggregate_computation_results(outcome)   # (7) majority vote
+accepted = protocol.decide(outcome, threshold=0.1)  # (6) failed-test fraction <= 0.1
+answer = task.aggregate_computation_results(outcome)  # (7) majority vote
 # -> outcome.outcome_table.shape == (40, 7), 20 test rows, accepted = True, answer = True
 ```
 

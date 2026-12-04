@@ -461,14 +461,14 @@ class VerificationStrategy(ABC):
     """
 
     @abstractmethod
-    def build_sampler(self, graph: Graph, measurement_basis: Axis = Axis.X) -> TestSampler:
+    def build_sampler(self, graph: Graph, measurement_basis: Axis) -> TestSampler:
         """Build a test sampler for the given graph.
 
         Parameters
         ----------
         graph : Graph
             The entanglement (resource) graph to verify.
-        measurement_basis : Axis, default=Axis.X
+        measurement_basis : Axis
             The basis in which the traps of the sampled tests are measured.
 
         Returns
@@ -510,7 +510,7 @@ class Dummyless(VerificationStrategy):
     odd_pair_generator: OddPairGeneratorFn = odd_pair_generators_bfs
 
     @override
-    def build_sampler(self, graph: Graph, measurement_basis: Axis = Axis.X) -> EnumeratedTestSampler:
+    def build_sampler(self, graph: Graph, measurement_basis: Axis) -> EnumeratedTestSampler:
         """Build a sampler containing all dummyless test generators.
 
         Constructs the full set of stabilizer generators for the
@@ -520,7 +520,7 @@ class Dummyless(VerificationStrategy):
         ----------
         graph : Graph
             The entanglement (resource) graph to verify.
-        measurement_basis : Axis, default=Axis.X
+        measurement_basis : Axis
             The basis in which the traps of the sampled tests are measured.
 
         Returns
@@ -598,7 +598,7 @@ class FK12(VerificationStrategy):
     manual_coloring: Sequence[set[Node]] | None = None
 
     @override
-    def build_sampler(self, graph: Graph, measurement_basis: Axis = Axis.X) -> EnumeratedTestSampler:
+    def build_sampler(self, graph: Graph, measurement_basis: Axis) -> EnumeratedTestSampler:
         """Build a sampler with one test per color in the graph colouring.
 
         Creates one test for each color class. The trap for a test is
@@ -609,7 +609,7 @@ class FK12(VerificationStrategy):
         ----------
         graph : Graph
             The entanglement (resource) graph to verify.
-        measurement_basis : Axis, default=Axis.X
+        measurement_basis : Axis
             The basis in which the traps of the sampled tests are measured.
 
         Returns
@@ -676,14 +676,14 @@ class RandomTraps(VerificationStrategy):
     """
 
     @override
-    def build_sampler(self, graph: Graph, measurement_basis: Axis = Axis.X) -> RandomTestSampler:
+    def build_sampler(self, graph: Graph, measurement_basis: Axis) -> RandomTestSampler:
         """Build a random trap test sampler for the given graph.
 
         Parameters
         ----------
         graph : Graph
             The resource graph on which to generate random traps.
-        measurement_basis : Axis, default=Axis.X
+        measurement_basis : Axis
             The basis in which the traps of the sampled tests are measured.
 
         Returns

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import dataclasses
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, assert_never
+from typing import TYPE_CHECKING, assert_never, cast
 
 import numpy as np
-from graphix import BasicStates, Pauli, Plane
+from graphix import Axis, BasicStates, Pauli
 from graphix.fundamentals import IXYZ_VALUES
 
 from veriphix.delegate import (
@@ -39,15 +39,6 @@ if TYPE_CHECKING:
     from veriphix.verify.protocol import Row, TestOr
 
     _StateT = TypeVar("_StateT")
-
-
-def _check_all_measurements_in_xy(pattern: Pattern) -> None:
-    for cmd_m in pattern.measurement_commands().values():
-        plane = cmd_m.measurement.to_bloch().plane
-        if plane != Plane.XY:
-            raise ValueError(
-                f"UBQC only works for measurements in plane XY: {cmd_m.node} is measured in plane {plane.name}."
-            )
 
 
 @dataclass(frozen=True)
@@ -142,13 +133,16 @@ class Client:
         TestOr[Runnable]
             A computation run, or a test run paired with its test.
         """
-        # Add support for input_state = None
-
         computation_states_mapping = Client.generate_computation_states(delegable_pattern.public, input_state)
         computation_plan = ComputationMeasurements(delegable_pattern.measurements)
         graph = delegable_pattern.open_graph.graph
         nodes = graph.nodes
-        sampler = protocol.strategy.build_sampler(graph)
+        # The measurement basis is hardcoded in this function because current protocols
+        # only work if test samples are measured along X (before blinding).
+        # strategy.build_sampler supports arbitrary axis, so of protocols are generalized accordingly,
+        # measurement_basis should become a parameter of this function.
+        measurement_basis = Axis.X
+        sampler = protocol.strategy.build_sampler(graph, measurement_basis)
 
         for r in protocol.shuffle_rounds(rng, stacklevel=stacklevel + 1):
             match r:
@@ -172,9 +166,9 @@ class Client:
     def run_protocol(
         self,
         pattern: Pattern,
-        input_state: Sequence[PlanarState] | None,
         protocol: VerificationProtocol,
-        runner: Runner[_StateT],
+        input_state: Sequence[PlanarState] | None = None,
+        runner: Runner[_StateT] | None = None,
         rng: Generator | None = None,
         *,
         stacklevel: int = 1,
@@ -184,13 +178,14 @@ class Client:
         Parameters
         ----------
         pattern : Pattern
-            The pattern to run.
-        input_state : Sequence[PlanarState] | None
-            The state of each input node in computation rounds. Defaults to ``|+>`` on every input.
+            The pattern to run. Every measurement must be in the ``XY`` plane.
         protocol : VerificationProtocol
             The number of computation and test rounds, and the test strategy.
-        runner : Runner
-            Executes each run on the Server.
+        input_state : Sequence[PlanarState], optional
+            The state of each input node in computation rounds. Defaults to ``|+>`` on every input.
+        runner : Runner, optional
+            Executes each run on the Server. Defaults to a noiseless statevector
+            simulation sharing ``rng``.
         rng : Generator, optional
             Random number generator used for round order, tests and secrets.
         stacklevel : int, optional
@@ -205,7 +200,8 @@ class Client:
         Raises
         ------
         ValueError
-            If the number of input states differs from the number of input nodes.
+            If the number of input states differs from the number of input nodes,
+            or if a measurement of ``pattern`` is not in the ``XY`` plane.
         """
         n_inputs = len(pattern.input_nodes)
 
@@ -215,6 +211,9 @@ class Client:
             raise ValueError(
                 f"Number of input states ({len(input_state)}) must be equal to the number of pattern input's ({n_inputs})"
             )
+
+        if runner is None:
+            runner = cast("Runner[_StateT]", Runner(rng=rng, stacklevel=stacklevel + 1))
 
         delegable_pattern = DelegablePattern.from_pattern(pattern)
         run_stream = self.stream_runs(delegable_pattern, input_state, protocol, rng, stacklevel=stacklevel + 1)

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import TYPE_CHECKING, cast
 
-from graphix import Pattern, StandardizedPattern
+from graphix import Pattern, Plane, StandardizedPattern
 from graphix.command import BaseM, CommandKind
 
 if TYPE_CHECKING:
@@ -33,9 +33,17 @@ class DelegablePattern:
     ----------
     pattern : StandardizedPattern
         The standardized pattern of the computation.
+
+    Raises
+    ------
+    ValueError
+        If a measurement of ``pattern`` is not in the ``XY`` plane.
     """
 
     pattern: StandardizedPattern
+
+    def __post_init__(self) -> None:
+        _check_all_measurements_in_xy(self.measurements)
 
     @classmethod
     def from_pattern(cls, pattern: Pattern) -> DelegablePattern:
@@ -53,6 +61,11 @@ class DelegablePattern:
         -------
         DelegablePattern
             The delegable pattern.
+
+        Raises
+        ------
+        ValueError
+            If a measurement of ``pattern`` is not in the ``XY`` plane.
         """
         return cls(StandardizedPattern.from_pattern(pattern))
 
@@ -95,3 +108,12 @@ class DelegablePattern:
     def z_byproducts(self) -> Mapping[OutputNode, Domain]:
         """Domain of the ``Z`` correction of each corrected output node."""
         return self.pattern.z_dict
+
+
+def _check_all_measurements_in_xy(measurements: Mapping[MeasuredNode, Command.M]) -> None:
+    for cmd_m in measurements.values():
+        plane = cmd_m.measurement.to_bloch().plane
+        if plane != Plane.XY:
+            raise ValueError(
+                f"UBQC only works for measurements in plane XY: {cmd_m.node} is measured in plane {plane.name}."
+            )

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, override
 import networkx as nx
 import numpy as np
 import pytest
-from graphix import Axis, BasicStates
+from graphix import Axis
 from graphix._linalg import MatGF2
 from graphix.random_objects import rand_circuit
 from graphix.rng import ensure_rng
@@ -21,7 +21,6 @@ from veriphix import (
     Client,
     Dummyless,
     RandomTraps,
-    Runner,
     TestResult,
     TrapResult,
     VerificationProtocol,
@@ -76,7 +75,7 @@ class TestStrategies:
         circuit = rand_circuit(nqubits, depth, fx_rng)
         graph: Graph = circuit.transpile().pattern.to_opengraph().graph
 
-        sampler = strategy.build_sampler(graph)
+        sampler = strategy.build_sampler(graph, Axis.X)
         assert isinstance(sampler, EnumeratedTestSampler)
         assert all(isinstance(test, Test) for test in sampler.tests)
 
@@ -91,7 +90,7 @@ class TestStrategies:
         graph: Graph = circuit.transpile().pattern.to_opengraph().graph
 
         strategy: VerificationStrategy = RandomTraps()
-        sampler = strategy.build_sampler(graph)
+        sampler = strategy.build_sampler(graph, Axis.X)
         assert isinstance(sampler, RandomTestSampler)
 
         test = sampler.sample_test(fx_rng)
@@ -105,13 +104,10 @@ class TestStrategies:
         circuit = rand_circuit(nqubits, depth, fx_rng)
         pattern = circuit.transpile().pattern
 
+        client = Client()
         task = BQPComp(pattern, index=0)
         protocol = VerificationProtocol(n_comp=20, n_test=20, strategy=strategy)
-        runner = Runner(rng=fx_rng)
-        input_state = [BasicStates.PLUS for _ in pattern.input_nodes]
-
-        client = Client()
-        outcome = client.run_protocol(task.pattern, input_state, protocol, runner, fx_rng)
+        outcome = client.run_protocol(task.pattern, protocol, rng=fx_rng)
         assert protocol.decide(outcome, threshold=0)
 
     def test_custom_strategy_noiseless(self, fx_rng: Generator) -> None:
@@ -123,10 +119,7 @@ class TestStrategies:
         client = Client()
         task = BQPComp(pattern, index=0)
         protocol = VerificationProtocol(n_comp=20, n_test=40, strategy=CustomStrategy())
-        runner = Runner(rng=fx_rng)
-        input_state = [BasicStates.PLUS for _ in pattern.input_nodes]
-
-        outcome = client.run_protocol(task.pattern, input_state, protocol, runner, fx_rng)
+        outcome = client.run_protocol(task.pattern, protocol, rng=fx_rng)
 
         for trap_results in protocol.extract_trap_results(outcome).values():
             assert all(result == TrapResult.Pass for result in trap_results.values())
@@ -147,7 +140,7 @@ class TestStrategies:
         # TODO: compute manual coloring for pattern and assign it to colors
         # Then parametrize `manual` as a tuple (True, False)
         fk_strategy = FK12(manual_coloring=colors) if manual else FK12()
-        sampler = fk_strategy.build_sampler(graph)
+        sampler = fk_strategy.build_sampler(graph, Axis.X)
 
         assert len(sampler.tests) != 0
         assert all(isinstance(test, Test) for test in sampler.tests)
@@ -167,7 +160,7 @@ class TestStrategies:
 
         for strat in (strategy1, strategy2):
             with pytest.raises(ValueError):
-                _ = strat.build_sampler(graph)
+                _ = strat.build_sampler(graph, Axis.X)
 
     def test_dummyless(self, fx_rng: Generator) -> None:
         nqubits = 2
@@ -177,7 +170,7 @@ class TestStrategies:
         graph = pattern.to_opengraph().graph
 
         strategy = Dummyless()
-        sampler = strategy.build_sampler(graph)
+        sampler = strategy.build_sampler(graph, Axis.X)
         stabilizers = [test.stabilizer for test in sampler.tests]
         assert len(stabilizers) != 0, "No tests generated"
 

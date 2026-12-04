@@ -3,7 +3,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import pytest
-from graphix.command import CommandKind
+from graphix import Measurement, Pattern, PauliMeasurement
+from graphix.command import CommandKind, E, M, N
 from graphix.random_objects import rand_circuit
 from numpy.random import Generator
 from stim import PauliString
@@ -12,7 +13,6 @@ from veriphix import BQPComp, ObservableEstimation
 from veriphix.pattern import DelegablePattern
 
 if TYPE_CHECKING:
-    from graphix import Pattern
     from numpy.random import PCG64
 
 
@@ -22,6 +22,13 @@ def generate_pattern(rng: Generator) -> Pattern:
 
 
 class TestDelegablePattern:
+    @pytest.mark.parametrize("measurement", [Measurement.XZ(0.25), Measurement.YZ(0.25), PauliMeasurement.Z])
+    def test_non_xy_measurement(self, measurement: Measurement) -> None:
+        """Test that a pattern with a measurement outside the ``XY`` plane is rejected."""
+        pattern = Pattern(input_nodes=[0], cmds=[N(1), E((0, 1)), M(0, measurement)])
+        with pytest.raises(ValueError, match="plane XY"):
+            DelegablePattern.from_pattern(pattern)
+
     @pytest.mark.parametrize("jumps", range(1, 4))
     def test_public(self, fx_bg: PCG64, jumps: int) -> None:
         """Test that the public pattern hides measurements and corrections and keeps the input and output nodes."""
@@ -55,7 +62,7 @@ class TestDelegablePattern:
         rng = Generator(fx_bg.jumped(jumps))
         pattern = generate_pattern(rng)
         bqp_task = BQPComp(pattern, index=0)
-        obs_task = ObservableEstimation(pattern, PauliString("ZZ"), eps=0.1)
+        obs_task = ObservableEstimation(pattern, PauliString("XX"), eps=0.1)
 
         for task in (bqp_task, obs_task):
             # The task stores a pre-processed pattern with no output nodes (all qubits are measured)

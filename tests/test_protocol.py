@@ -3,11 +3,11 @@ from __future__ import annotations
 import networkx as nx
 import numpy as np
 import pytest
-from graphix import Axis, BasicStates
+from graphix import Axis
 from graphix.random_objects import rand_circuit
 from numpy.random import PCG64, Generator
 
-from veriphix import BQPComp, Client, Runner, TestResult, VerificationProtocol
+from veriphix import BQPComp, Client, TestResult, VerificationProtocol
 from veriphix.verify import Test
 from veriphix.verify.protocol import ProtocolOutcome
 
@@ -53,10 +53,7 @@ class TestProtocol:
 
         task = BQPComp(pattern, index=0)
         protocol = VerificationProtocol(n_comp=0, n_test=10)
-        runner = Runner(rng=rng)
-        input_state = [BasicStates.PLUS for _ in pattern.input_nodes]
-
-        outcome = Client().run_protocol(task.pattern, input_state, protocol, runner, rng)
+        outcome = Client().run_protocol(task.pattern, protocol, rng=rng)
         for round_row, trap_results in protocol.extract_trap_results(outcome).items():
             test = outcome.test_rows[round_row]
             assert test.traps == frozenset(trap_results.keys())
