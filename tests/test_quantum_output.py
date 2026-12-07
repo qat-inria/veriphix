@@ -9,11 +9,10 @@ from graphix.sim import Backend
 from numpy.random import PCG64, Generator
 
 from tests.test_client import generate_pattern_og
+from tests.test_secrets import ALL_FLAGS
 from veriphix import Client, Runner, Secrets
 from veriphix.blind import DelegablePattern, SecretFlags
 from veriphix.delegate import ComputationMeasurements, delegate
-
-from tests.test_secrets import ALL_FLAGS
 
 StateT = TypeVar("StateT")
 
