@@ -10,7 +10,6 @@ import numpy as np
 import pytest
 from graphix import Axis, BasicStates, Circuit
 from graphix._linalg import MatGF2
-from graphix.random_objects import rand_circuit
 from graphix.rng import ensure_rng
 from stim import PauliString
 
@@ -32,6 +31,7 @@ from veriphix.verify.strategy import EnumeratedTestSampler, TestSampler
 if TYPE_CHECKING:
     from numpy.random import Generator
 
+    from tests.conftest import RandPatternFactory
     from veriphix.verify.strategy import Graph
 
 
@@ -69,11 +69,11 @@ class CustomStrategy(VerificationStrategy):
 
 class TestStrategies:
     @pytest.mark.parametrize("strategy", (FK12(), Dummyless()))
-    def test_enumerated_test_generation(self, fx_rng: Generator, strategy: VerificationStrategy) -> None:
-        nqubits = 3
-        depth = 5
-        circuit = rand_circuit(nqubits, depth, fx_rng)
-        graph: Graph = circuit.transpile().pattern.to_opengraph().graph
+    def test_enumerated_test_generation(
+        self, fx_rng: Generator, strategy: VerificationStrategy, fx_rand_pattern_factory: RandPatternFactory
+    ) -> None:
+        pattern = fx_rand_pattern_factory(fx_rng, nqubits=3, depth=5)
+        graph: Graph = pattern.to_opengraph().graph
 
         sampler = strategy.build_sampler(graph, Axis.X)
         assert isinstance(sampler, EnumeratedTestSampler)
@@ -83,13 +83,11 @@ class TestStrategies:
         assert test in sampler.tests
         assert isinstance(test.stabilizer, PauliString)
 
-    def test_random_test_generation(self, fx_rng: Generator) -> None:
-        nqubits = 3
-        depth = 5
-        circuit = rand_circuit(nqubits, depth, fx_rng)
-        graph: Graph = circuit.transpile().pattern.to_opengraph().graph
+    def test_random_test_generation(self, fx_rng: Generator, fx_rand_pattern_factory: RandPatternFactory) -> None:
+        pattern = fx_rand_pattern_factory(fx_rng, nqubits=3, depth=5)
+        graph: Graph = pattern.to_opengraph().graph
 
-        strategy: VerificationStrategy = RandomTraps()
+        strategy = RandomTraps()
         sampler = strategy.build_sampler(graph, Axis.X)
         assert isinstance(sampler, RandomTestSampler)
 
@@ -98,11 +96,10 @@ class TestStrategies:
         assert isinstance(test.stabilizer, PauliString)
 
     @pytest.mark.parametrize("strategy", (FK12(), Dummyless(), RandomTraps()))
-    def test_all_strategies_noiseless(self, fx_rng: Generator, strategy: VerificationStrategy) -> None:
-        nqubits = 3
-        depth = 5
-        circuit = rand_circuit(nqubits, depth, fx_rng)
-        pattern = circuit.transpile().pattern
+    def test_all_strategies_noiseless(
+        self, fx_rng: Generator, strategy: VerificationStrategy, fx_rand_pattern_factory: RandPatternFactory
+    ) -> None:
+        pattern = fx_rand_pattern_factory(fx_rng, nqubits=3, depth=5)
 
         client = Client()
         task = BQPComp(pattern, index=0)
@@ -118,20 +115,19 @@ class TestStrategies:
         """Test the decision of a CNOT on inputs ``|±>``, whose control outcome in the ``X`` basis is ``s0 ^ s1``."""
         circuit = Circuit(2)
         circuit.cnot(0, 1)
+
+        client = Client()
         task = BQPComp(circuit.transpile().pattern, index=0)
         input_state = [BasicStates.MINUS if s else BasicStates.PLUS for s in signs]
         protocol = VerificationProtocol(n_comp=10, n_test=10, strategy=strategy)
 
-        outcome = Client().run_protocol(task, protocol, input_state, rng=fx_rng)
+        outcome = client.run_protocol(task, protocol, input_state, rng=fx_rng)
 
         assert protocol.decide(outcome, threshold=0)
         assert task.aggregate_computation_results(outcome) == signs[0] ^ signs[1]
 
-    def test_custom_strategy_noiseless(self, fx_rng: Generator) -> None:
-        nqubits = 3
-        depth = 5
-        circuit = rand_circuit(nqubits, depth, fx_rng)
-        pattern = circuit.transpile().pattern
+    def test_custom_strategy_noiseless(self, fx_rng: Generator, fx_rand_pattern_factory: RandPatternFactory) -> None:
+        pattern = fx_rand_pattern_factory(fx_rng, nqubits=3, depth=5)
 
         client = Client()
         task = BQPComp(pattern, index=0)
@@ -162,11 +158,8 @@ class TestStrategies:
         assert len(sampler.tests) != 0
         assert all(isinstance(test, Test) for test in sampler.tests)
 
-    def test_FK12_manual_fail(self, fx_rng: Generator) -> None:
-        nqubits = 2
-        depth = 1
-        circuit = rand_circuit(nqubits, depth, fx_rng)
-        pattern = circuit.transpile().pattern
+    def test_FK12_manual_fail(self, fx_rng: Generator, fx_rand_pattern_factory: RandPatternFactory) -> None:
+        pattern = fx_rand_pattern_factory(fx_rng, nqubits=2, depth=1)
         graph = pattern.to_opengraph().graph
         nodes = graph.nodes
 
@@ -179,11 +172,8 @@ class TestStrategies:
             with pytest.raises(ValueError):
                 _ = strat.build_sampler(graph, Axis.X)
 
-    def test_dummyless(self, fx_rng: Generator) -> None:
-        nqubits = 2
-        depth = 1
-        circuit = rand_circuit(nqubits, depth, fx_rng)
-        pattern = circuit.transpile().pattern
+    def test_dummyless(self, fx_rng: Generator, fx_rand_pattern_factory: RandPatternFactory) -> None:
+        pattern = fx_rand_pattern_factory(fx_rng, nqubits=2, depth=1)
         graph = pattern.to_opengraph().graph
 
         strategy = Dummyless()
