@@ -121,47 +121,5 @@ class TestTask:
         assert isclose(exp_val, expected_outcome, abs_tol=task.eps)
 
 
-# class TestVBOE:
-#     @pytest.mark.parametrize("flags", ALL_FLAGS)
-#     @pytest.mark.parametrize(
-#         ("input_state", "string"), [(BasicStates.ZERO, PauliString("X")), (BasicStates.PLUS, PauliString("Z"))]
-#     )
-#     def test_deterministic_OE(
-#         self, input_state: BasicStates, string: PauliString, fx_rng: Generator, flags: SecretFlags
-#     ) -> None:
-#         "test OE in deterministic cases"
-
-#         client = Client(flags)
-#         protocol = VerificationProtocol(n_comp=20, n_test=10, strategy=FK12())
-
-#         pattern = generate_hadamard_pattern()
-#         task = ObservableEstimation(pattern, observable=string, eps=1e-3)
-#         print(task.pattern)
-#         input_state = [input_state for _ in pattern.input_nodes]  # PLUS
-#         outcome = client.run_protocol(task, protocol, input_state, rng=fx_rng)
-#         assert protocol.decide(outcome, threshold=0)
-
-#         oe_result = task.aggregate_computation_results(outcome)
-#         assert isclose(oe_result, 1.0)
-
-#     @pytest.mark.parametrize("flags", ALL_FLAGS)
-#     def test_probabilistic_OE(self, fx_rng: Generator, flags: SecretFlags) -> None:
-#         "test OE in statistical cases"
-
-#         client = Client(flags)
-#         protocol = VerificationProtocol(n_comp=500, n_test=10, strategy=FK12())
-
-#         pattern = generate_hadamard_pattern()
-#         task = ObservableEstimation(pattern, observable=PauliString("X"), eps=1e-3)
-#         print(task.pattern)
-#         input_state = [BasicStates.PLUS for _ in pattern.input_nodes]
-#         outcome = client.run_protocol(task, protocol, input_state, rng=fx_rng)
-#         assert protocol.decide(outcome, threshold=0)
-
-#         oe_result = task.aggregate_computation_results(outcome)
-#         # a bit ad-hoc por now
-#         assert isclose(oe_result, 0, abs_tol=0.11)
-
-
 # # TODO
-# # test multiple Z in the string and othe rpostprocessing issues
+# # test multiple Z in the string and other postprocessing issues
