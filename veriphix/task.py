@@ -8,11 +8,11 @@ The available tasks are BQP decision problems (rVBQC) and observable estimation
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING, assert_never, override
 
 import numpy as np
 import numpy.typing as npt
-from graphix import Command, Pattern, PauliMeasurement
+from graphix import Axis, Command, Measurement, Pattern, PauliMeasurement
 from stim import PauliString
 
 if TYPE_CHECKING:
@@ -237,7 +237,7 @@ class ObservableEstimation(Task[np.int_, np.float64]):
 def preprocess_pattern(pattern: Pattern, observable: PauliString) -> tuple[Pattern, list[int]]:
     """Return a copy of ``pattern`` in which every output node is measured.
 
-    Each output node is measured in the basis of its Pauli in ``observable``,
+    Each output node is measured in the basis of its Pauli in ``observable`` if it ,
     or in the ``X`` basis for the identity.
 
     Parameters
@@ -261,12 +261,38 @@ def preprocess_pattern(pattern: Pattern, observable: PauliString) -> tuple[Patte
 
     # stim encodes Paulis as 0 = I, 1 = X, 2 = Y, 3 = Z
     pauli_measurements = {1: PauliMeasurement.X, 2: PauliMeasurement.Y, 3: PauliMeasurement.Z}
+    # stim ignores the global sign when iterating
     paulis = [observable[k] for k in range(len(observable))]  # stim's stub does not declare `PauliString.__iter__`
+
+    # in case of Z measurements. Always compute it but ony once (in the case of several Z measurements).
+    hadamard_pattern = Pattern(
+        input_nodes=[0], output_nodes=[1], cmds=[Command.N(1), Command.E((0, 1)), Command.M(0), Command.X(1, {0})]
+    )
 
     for onode, pauli in zip(pattern.output_nodes, paulis, strict=True):
         if pauli in pauli_measurements:
-            output_nodes.append(onode)
-        measurement = pauli_measurements.get(pauli, PauliMeasurement.X)
-        classical_pattern.add(Command.M(node=onode, measurement=measurement))
+            # use the default to narrow down the type.
+            measurement = pauli_measurements.get(pauli, PauliMeasurement.X)
+            axis = measurement.axis
+            # match on axis to check exhaustivity without considering the sign
+            match axis:
+                case Axis.X | Axis.Y:  # X or Y
+                    output_nodes.append(onode)
+                    classical_pattern.add(Command.M(node=onode, measurement=measurement))
+
+                case Axis.Z:  # Z
+                    # if measurement is Z, transpile it to the XY plane by a Hadamard
+                    # this index gets updated since classical_pattern is.
+                    new_node = max(classical_pattern.nodes()) + 1
+
+                    classical_pattern, _ = classical_pattern.compose(hadamard_pattern, mapping={0: onode, 1: new_node})
+
+                    output_nodes.append(new_node)
+                    classical_pattern.add(Command.M(node=new_node, measurement=PauliMeasurement.X))
+
+                case _:
+                    assert_never(axis)
+        else:  # identity case, don't add to outputs and add an X measurement
+            classical_pattern.add(Command.M(node=onode, measurement=PauliMeasurement.X))
 
     return classical_pattern, output_nodes
