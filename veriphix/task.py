@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, assert_never, override
 
 import numpy as np
 import numpy.typing as npt
-from graphix import Axis, Command, Measurement, Pattern, PauliMeasurement
+from graphix import Axis, Command, Pattern, PauliMeasurement
 from stim import PauliString
 
 if TYPE_CHECKING:
