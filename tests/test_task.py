@@ -36,7 +36,7 @@ class TestTask:
                     expected_output_nodes.append(node)
                 case "Z":
                     number_z_meas += 1
-                    expected_output_nodes.append(max(pattern.output_nodes) + number_z_meas)
+                    expected_output_nodes.append(max(pattern.nodes()) + number_z_meas)
 
         assert classical_pattern.output_nodes == []
         assert output_nodes == expected_output_nodes

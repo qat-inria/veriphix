@@ -237,8 +237,18 @@ class ObservableEstimation(Task[np.int_, np.float64]):
 def preprocess_pattern(pattern: Pattern, observable: PauliString) -> tuple[Pattern, list[int]]:
     """Return a copy of ``pattern`` in which every output node is measured.
 
-    Each output node is measured in the basis of its Pauli in ``observable`` if it ,
-    or in the ``X`` basis for the identity.
+    The returned pattern has no output nodes. Each output node is measured
+    according to its Pauli in ``observable``:
+
+    - ``X`` or ``Y``: the node is measured in that basis.
+    - ``Z``: a Hadamard gadget is attached to the node. The node is measured
+      in the ``X`` basis and a new node, ``max(nodes) + 1``, takes its place
+      as output. The new node is then measured in the ``X`` basis. The outcome
+      equals that of a ``Z`` measurement on the original node.
+    - Identity: the node is measured in the ``X`` basis and its outcome is
+      discarded.
+
+    ``pattern`` is not modified.
 
     Parameters
     ----------
@@ -246,13 +256,22 @@ def preprocess_pattern(pattern: Pattern, observable: PauliString) -> tuple[Patte
         The pattern of the computation.
     observable : PauliString
         One Pauli per output node, ordered as ``pattern.output_nodes``.
+        Its sign is ignored.
 
     Returns
     -------
     Pattern
-        The pattern without output nodes.
+        A copy of ``pattern`` with every output node measured and a Hadamard
+        gadget for each ``Z``.
     list[int]
-        The output nodes with a non-identity Pauli.
+        The nodes whose outcomes give the eigenvalue of the observable, in the
+        order of ``pattern.output_nodes``. These are the output node itself for
+        ``X`` and ``Y``, the new node for ``Z``, and nothing for the identity.
+
+    Raises
+    ------
+    ValueError
+        If the length of ``observable`` differs from the number of output nodes.
     """
     classical_pattern = pattern.copy()
     output_nodes: list[int] = []
