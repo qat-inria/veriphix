@@ -29,8 +29,8 @@ class SecretFlags:
     Attributes
     ----------
     r : bool
-        Generate the ``Z`` one-time-pad applied to every node, so that every
-        result (including a quantum output) is masked.
+        Generate the one-time-pad ``r``, which shifts the measurement angle of
+        a node by ``pi`` and thus masks its outcome.
     a : bool
         Generate the ``X``-Pauli encryption, only meaningful on input nodes.
     theta : bool
@@ -53,7 +53,8 @@ class Secrets:
     Attributes
     ----------
     r : frozenset[Node]
-        Nodes whose outcome is masked by the ``Z`` one-time-pad.
+        Nodes whose measurement angle is shifted by ``pi``, which flips their
+        outcome. ``r`` has no effect on unmeasured output nodes.
     a : frozenset[InputNode]
         Input nodes encrypted by the ``X`` Pauli.
     theta : Mapping[MeasuredNode, Angle]
@@ -104,9 +105,9 @@ class Secrets:
 
         The unblinded ``one_qubit_state`` is the secret-independent computation state (the
         input state for input nodes, ``|+>`` otherwise). The blinding applies, in
-        order, ``Z(theta) Z^r X^a`` on top of it: the ``X`` encryption ``a``
-        (input nodes only), the ``Z`` one-time-pad ``r``, then the ``theta``
-        Z-rotation.
+        order, ``Z(theta) X^a`` on top of it: the ``X`` encryption ``a``
+        (input nodes only), then the ``theta`` Z-rotation. The one-time-pad
+        ``r`` is applied classically to the measurement angle, see :meth:`blind_angle`.
 
         Parameters
         ----------
@@ -123,8 +124,6 @@ class Secrets:
         sv = Statevector(data=one_qubit_state, nqubit=1)
         if node in self.a:
             sv.evolve_single(op=Pauli.X.matrix, qubit=0)
-        if node in self.r:
-            sv.evolve_single(op=Pauli.Z.matrix, qubit=0)
         if theta := self.theta.get(node):
             sv.evolve_single(op=np.diag([1, np.exp(1j * angle_to_rad(theta))]).astype(np.complex128), qubit=0)
         return sv
@@ -145,10 +144,11 @@ class Secrets:
         return {node: Statevector(self.blind_state(node, state)) for node, state in states_mapping.items()}
 
     def blind_angle(self, node: Node, angle: ParameterizedAngle) -> ParameterizedAngle:
-        r"""Return the blinded measurement angle :math:`(-1)^a \phi + \theta`.
+        r"""Return the blinded measurement angle :math:`(-1)^a \phi + \theta + r \pi`.
 
-        The sign flip compensates the ``X`` encryption of the node and the
-        rotation ``theta`` hides the angle from the Server.
+        The sign flip compensates the ``X`` encryption of the node, the rotation
+        ``theta`` hides the angle from the Server and the shift :math:`r \pi`
+        flips the outcome, which is undone by :meth:`decode_outcome`.
 
         Parameters
         ----------
@@ -163,7 +163,10 @@ class Secrets:
             The blinded angle.
         """
         phase = Sign.minus_if(node in self.a)
-        return phase * angle + self.theta[node]
+        blind_angle = phase * angle + self.theta[node]
+        if node in self.r:
+            blind_angle += ANGLE_PI
+        return blind_angle
 
     def decode_outcome(self, node: Node, outcome: Outcome) -> Outcome:
         """Return the outcome returned by the Server, flipped if ``node`` is in :attr:`decoding_r`.

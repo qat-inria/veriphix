@@ -66,7 +66,7 @@ def test_decoding_r(fx_bg: PCG64, flags: SecretFlags, jumps: int) -> None:
     ("a", "r", "theta"), list(itertools.product((False, True), (False, True), (0, 3 * ANGLE_PI / 4)))
 )
 def test_blind_qubit_is_compensated(fx_rng: Generator, a: bool, r: bool, theta: float) -> None:
-    """Measuring the blinded qubit at ``(-1)^a phi + theta`` and flipping by ``r``
+    """Measuring the blinded qubit at ``(-1)^a phi + theta + r pi`` and flipping by ``r``
     reproduces the outcome statistics of measuring the unblinded qubit at ``phi``.
     """
     node = 0
@@ -80,7 +80,7 @@ def test_blind_qubit_is_compensated(fx_rng: Generator, a: bool, r: bool, theta: 
     phi = fx_rng.uniform(0, 2)
 
     blinded = secrets.blind_state(node, state)
-    delta = (-phi if a else phi) + theta
+    delta = (-phi if a else phi) + theta + (ANGLE_PI if r else 0)
     p_plus_blinded = xy_plus(delta).fidelity(blinded)
     p_plus_decoded = 1 - p_plus_blinded if r else p_plus_blinded
     p_plus_ref = xy_plus(phi).fidelity(Statevector(state))

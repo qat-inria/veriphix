@@ -86,7 +86,7 @@ class DelegateMeasureMethod(DefaultMeasureMethod):
         r"""Return the blinded measurement sent to the Server.
 
         The plane of the planned measurement is kept and its angle :math:`\phi`
-        is replaced by :math:`(-1)^a \phi + \theta`, see :meth:`Secrets.blind_angle`.
+        is replaced by :math:`(-1)^a \phi + \theta + r \pi`, see :meth:`Secrets.blind_angle`.
 
         Parameters
         ----------
@@ -129,7 +129,7 @@ class DelegateMeasureMethod(DefaultMeasureMethod):
         """Decode the outcome returned by the Server and store it in :attr:`results`.
 
         The outcome of the blinded measurement is decoded as ``result ^ r ^ a_N``,
-        where ``r`` is the one-time-pad of ``node`` and ``a_N`` the parity of the
+        where ``r`` is the ``pi`` shift of the angle of ``node`` and ``a_N`` the parity of the
         ``a`` secrets of its neighbours, see :meth:`Secrets.decode_outcome`.
 
         Parameters
