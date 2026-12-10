@@ -290,8 +290,7 @@ def preprocess_pattern(pattern: Pattern, observable: PauliString) -> tuple[Patte
 
     for onode, pauli in zip(pattern.output_nodes, paulis, strict=True):
         if pauli in pauli_measurements:
-            # use the default to narrow down the type.
-            measurement = pauli_measurements.get(pauli, PauliMeasurement.X)
+            measurement = pauli_measurements[pauli]
             axis = measurement.axis
             # match on axis to check exhaustivity without considering the sign
             match axis:
