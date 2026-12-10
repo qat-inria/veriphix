@@ -6,7 +6,6 @@ import pytest
 from graphix import Measurement, Pattern, PauliMeasurement
 from graphix.command import CommandKind, E, M, N
 from numpy.random import Generator
-from stim import PauliString
 
 from veriphix import BQPComp, ObservableEstimation
 from veriphix.blind import DelegablePattern
@@ -61,7 +60,7 @@ class TestDelegablePattern:
         pattern = fx_rand_pattern_factory(rng, nqubits=2)
 
         bqp_task = BQPComp(pattern, index=0)
-        obs_task = ObservableEstimation(pattern, PauliString("XX"), eps=0.1)
+        obs_task = ObservableEstimation(pattern, observable="XX", eps=0.1)
         for task in (bqp_task, obs_task):
             # The task stores a pre-processed pattern with no output nodes (all qubits are measured)
             delegable_pattern = DelegablePattern.from_pattern(task.pattern)
