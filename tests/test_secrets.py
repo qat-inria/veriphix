@@ -37,7 +37,8 @@ def test_sample_respects_flags(fx_bg: PCG64, flags: SecretFlags, jumps: int) -> 
     rng = Generator(fx_bg.jumped(jumps))
     secrets = Secrets.sample(og, flags, rng)
 
-    assert secrets.a <= set(og.input_nodes)
+    assert secrets.a <= set(og.graph.nodes)  # this checks nothing
+    # TODO add a test that checks that non-input nodes may get an a bit.
     assert secrets.theta.keys() == og.measurements.keys()
     assert flags.r or not secrets.r
     assert flags.a or not secrets.a

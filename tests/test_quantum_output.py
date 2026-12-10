@@ -28,7 +28,7 @@ def decode_output(
     - the ``Z`` correction absorbs the ``r`` one-time-pad (applied to every
       node) and the ``a_N`` encryption (the ``X`` Pauli propagated from the
       neighbours' ``a`` secrets through the entangling ``CZ``\\ s);
-    - the ``X`` correction absorbs the input node's own ``a`` encryption.
+    - the ``X`` correction absorbs the node's own ``a`` encryption.
     """
     z_decoding = sum(results[z_dep] for z_dep in delegable_pattern.z_byproducts.get(node, set())) % 2
     z_decoding ^= node in secrets.decoding_r

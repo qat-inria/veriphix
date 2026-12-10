@@ -19,22 +19,27 @@ if TYPE_CHECKING:
     from graphix.opengraph import _AM_co
     from numpy.random import Generator
 
-    from veriphix.blind.pattern import InputNode, MeasuredNode, Node
+    from veriphix.blind.pattern import MeasuredNode, Node
 
 
 @dataclass(frozen=True)
 class SecretFlags:
     """Toggles for which blinding secrets are generated.
 
+    See :meth:`Secrets.sample` for how each secret is drawn and why it is
+    applied where it is.
+
     Attributes
     ----------
     r : bool
-        Generate the ``Z`` one-time-pad applied to every node, so that every
-        result (including a quantum output) is masked.
+        Generate the ``Z`` one-time-pad ``r``, applied to every node so that
+        every result, including a quantum output, is masked.
     a : bool
-        Generate the ``X``-Pauli encryption, only meaningful on input nodes.
+        Generate the ``X`` encryption ``a``, applied to every node so that
+        input states and dummy values are hidden.
     theta : bool
-        Generate the ``Z``-rotation encryption applied to every measured node.
+        Generate the ``Z``-rotation ``theta``, applied to every measured node
+        so that measurement angles are hidden.
     """
 
     r: bool = True
@@ -53,19 +58,19 @@ class Secrets:
     Attributes
     ----------
     r : frozenset[Node]
-        Nodes whose outcome is masked by the ``Z`` one-time-pad.
-    a : frozenset[InputNode]
-        Input nodes encrypted by the ``X`` Pauli.
+        Nodes masked by the ``Z`` one-time-pad.
+    a : frozenset[Node]
+        Nodes encrypted by the ``X`` Pauli.
     theta : Mapping[MeasuredNode, Angle]
         The ``Z``-rotation angle of each measured node (``0`` when disabled).
     decoding_r : frozenset[Node]
-        Nodes whose returned outcome must be flipped by the Client, i.e.
-        ``r(i) ^ a_N(i)`` where ``a_N(i)`` is the parity of the ``a`` secrets
-        of the neighbours of ``i``.
+        Nodes whose outcome (or quantum output) must be ``Z``-corrected by the
+        Client, i.e. ``r(i) ^ a_N(i)`` where ``a_N(i)`` is the parity of the
+        ``a`` bits of the neighbours of ``i``.
     """
 
     r: frozenset[Node]
-    a: frozenset[InputNode]
+    a: frozenset[Node]
     theta: Mapping[MeasuredNode, Angle]
     decoding_r: frozenset[Node]
 
@@ -73,7 +78,24 @@ class Secrets:
     def sample(
         cls, og: OpenGraph[_AM_co], flags: SecretFlags, rng: Generator | None = None, *, stacklevel: int = 1
     ) -> Secrets:
-        """Draw uniformly random secrets for an open graph.
+        r"""Draw uniformly random blinding secrets for an open graph.
+
+        This is the most general blinding procedure: secrets are drawn in the same
+        fashion for both computation and test rounds (which may include dummies).
+        Each enabled secret is uniform: an ``r`` and an ``a`` bit per node, and a
+        ``theta`` in multiples of :math:`\pi/4` per measured node.
+
+        ``X^a`` is applied to every node, not just input nodes, so that it hides
+        dummy values. It is compensated on measured nodes by :meth:`blind_angle`
+        and propagates through the ``CZ`` gates as a ``Z`` on neighbours.
+        ``Z^r`` is applied quantumly in :meth:`blind_state` rather than as an
+        :math:`r\pi` angle shift, so that unmeasured output nodes are masked too.
+        Hence ``decoding_r = r ^ a_N``, with ``a_N(i)`` the parity of the ``a``
+        bits of the neighbours of ``i``, and a quantum output ``i`` carries the
+        pad :math:`X^{a(i)} Z^{r(i) \oplus a_N(i)}`.
+
+        Secrets are drawn in the order ``r``, ``a``, ``theta``, and disabled ones
+        consume no randomness.
 
         Parameters
         ----------
@@ -83,18 +105,20 @@ class Secrets:
             Which secrets to generate. Disabled ``r`` and ``a`` are empty and
             disabled ``theta`` is ``0`` on every measured node.
         rng : Generator, optional
-            Random number generator. A fresh one is created if ``None``.
+            Random number generator. If ``None``, graphix's default generator
+            is used and a warning is emitted.
         stacklevel : int, optional
-            Stack level for the warning emitted when ``rng`` is ``None``.
+            Stack level of that warning, relative to the caller of this method.
+            Ignored when ``rng`` is given.
 
         Returns
         -------
         Secrets
-            The sampled secrets, with ``decoding_r`` precomputed.
+            The sampled secrets.
         """
         rng = ensure_rng(rng, stacklevel=stacklevel + 1)
-        r: frozenset[int] = frozenset(node for node in og.graph.nodes if rng.integers(2)) if flags.r else frozenset()
-        a: frozenset[int] = frozenset(node for node in og.input_nodes if rng.integers(2)) if flags.a else frozenset()
+        r: frozenset[Node] = frozenset(node for node in og.graph.nodes if rng.integers(2)) if flags.r else frozenset()
+        a: frozenset[Node] = frozenset(node for node in og.graph.nodes if rng.integers(2)) if flags.a else frozenset()
         theta = {node: rng.integers(8) * ANGLE_PI / 4 if flags.theta else 0 for node in og.measurements}
         a_neigh = frozenset(node for node in og.graph.nodes if sum(j in a for j in og.graph.neighbors(node)) % 2)
         return cls(r=r, a=a, theta=theta, decoding_r=r ^ a_neigh)
@@ -102,11 +126,11 @@ class Secrets:
     def blind_state(self, node: Node, one_qubit_state: PlanarState) -> Statevector:  # type state as PlanarState
         """Apply the secret-dependent blinding to a single prepared qubit.
 
-        The unblinded ``one_qubit_state`` is the secret-independent computation state (the
-        input state for input nodes, ``|+>`` otherwise). The blinding applies, in
-        order, ``Z(theta) Z^r X^a`` on top of it: the ``X`` encryption ``a``
-        (input nodes only), the ``Z`` one-time-pad ``r``, then the ``theta``
-        Z-rotation.
+        The unblinded ``one_qubit_state`` is the secret-independent state of the
+        round: the input state or ``|+>`` in computation rounds, a stabilizer
+        eigenstate (possibly a dummy) in test rounds. The blinding applies
+        ``Z(theta) Z^r X^a`` on top of it, i.e. in order the ``X`` encryption
+        ``a``, the ``Z`` one-time-pad ``r``, then the ``theta`` Z-rotation.
 
         Parameters
         ----------
