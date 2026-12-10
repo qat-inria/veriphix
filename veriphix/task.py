@@ -209,8 +209,8 @@ class ObservableEstimation(Task[np.int_, np.float64]):
         npt.NDArray[np.int_]
             The eigenvalue, ``+1`` or ``-1``, of each round.
         """
-        exp_val = self.observable.sign * (-2 * (np.sum(bs, axis=1) % 2) + 1)
-        return exp_val
+        # int cast can be removed once array multiplication is added in Sign
+        return int(self.observable.sign) * (-2 * (np.sum(bs, axis=1) % 2) + 1)
 
     @override
     def aggregate(self, comp_results: npt.NDArray[np.int_]) -> np.float64:
