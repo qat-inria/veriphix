@@ -25,14 +25,13 @@ def decode_output(
     On top of the flow-induced byproduct (the sum over the ``z_domain`` /
     ``x_domain`` dependencies), the blinding has to be undone:
 
-    - the ``Z`` correction absorbs the ``a_N`` encryption (the ``X`` Pauli
-      propagated from the neighbours' ``a`` secrets through the entangling
-      ``CZ``\\ s). Since ``decoding_r = r ^ a_N`` and ``r`` is only applied to
-      measurement angles, ``r`` is removed on output nodes;
-    - the ``X`` correction absorbs the input node's own ``a`` encryption.
+    - the ``Z`` correction absorbs the ``r`` one-time-pad (applied to every
+      node) and the ``a_N`` encryption (the ``X`` Pauli propagated from the
+      neighbours' ``a`` secrets through the entangling ``CZ``\\ s);
+    - the ``X`` correction absorbs the node's own ``a`` encryption.
     """
     z_decoding = sum(results[z_dep] for z_dep in delegable_pattern.z_byproducts.get(node, set())) % 2
-    z_decoding ^= node in (secrets.decoding_r - secrets.r)
+    z_decoding ^= node in secrets.decoding_r
     x_decoding = sum(results[x_dep] for x_dep in delegable_pattern.x_byproducts.get(node, set())) % 2
     x_decoding ^= node in secrets.a
     return z_decoding, x_decoding
